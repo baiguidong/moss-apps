@@ -16,13 +16,11 @@ main { display: flex; flex-direction: column; min-width: 0; position: relative; 
 .workbook-bar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
 }
-.workbook-selection, .workbook-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.workbook-selection { min-width: 0; }
+.workbook-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 button, select {
   font: inherit;
   color: inherit;
@@ -37,13 +35,10 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 .primary { background: var(--action); border-color: var(--action); color: #fff; }
-#status, #empty p { color: var(--workbook-muted); }
+#status { color: var(--workbook-muted); }
 .feedback { padding: 0 12px; overflow-wrap: anywhere; }
 .feedback:has(#status:not(:empty)), .feedback:has(#error:not([hidden])) { padding-block: 5px; }
 #error { color: light-dark(#a22228, #ff9b9b); }
-#empty { align-self: center; margin: min(12vh, 80px) 16px 0; text-align: center; }
-#empty h1 { margin: 0; font-size: 17px; font-weight: 630; }
-#empty p { margin: 7px 0 12px; }
 #workspace { display: flex; min-height: 0; flex: 1; }
 #grid { position: relative; z-index: 0; flex: 1; min-height: 0; min-width: 0; }
 .history-icon { font-size: 15px; line-height: 1; padding-inline: 5px; }
@@ -154,4 +149,3 @@ dialog { border: 1px solid var(--line); border-radius: 10px; padding: 14px; back
 dialog p { margin: 0 0 12px; }
 dialog::backdrop { background: #0006; }
 [hidden] { display: none !important; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }

@@ -3,18 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>表格工作台</title>
+    <title>编辑工作簿</title>
   </head>
   <body>
-    <main aria-label="表格工作台">
-      <header class="workbook-bar">
-        <div class="workbook-selection">
-          <button type="button" id="import">打开文件</button>
-          <label for="recent" class="sr-only">最近工作簿</label>
-          <select id="recent">
-            <option value="">最近工作簿</option>
-          </select>
-        </div>
+    <main aria-label="编辑工作簿">
+      <header id="toolbar" class="workbook-bar" hidden>
         <div class="workbook-actions">
           <select id="mode" aria-label="工作簿模式" hidden>
             <option value="original">原始预览</option>
@@ -35,11 +28,6 @@
         <span id="status" role="status"></span>
         <span id="error" role="alert" hidden></span>
       </div>
-      <section id="empty">
-        <h1>打开工作簿</h1>
-        <p>打开 XLSX、CSV 或 TSV，或用示例试一下跨表公式。</p>
-        <button type="button" id="sample">打开报价示例</button>
-      </section>
       <div id="workspace">
         <div id="grid" hidden></div>
         <aside id="inspection" aria-label="工作簿记录" hidden>
