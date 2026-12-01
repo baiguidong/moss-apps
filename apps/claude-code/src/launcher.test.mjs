@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 
 test('launcher passes the current connection and arguments to the CLI in an isolated profile', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'moss-claude-app-'))
+  const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'moss-claude-app-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   await fs.mkdir(path.join(root, 'claude'))
   await fs.copyFile(new URL('./launcher.mjs', import.meta.url), path.join(root, 'launcher.mjs'))
