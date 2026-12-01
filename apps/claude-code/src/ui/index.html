@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>编程终端</title>
+  <link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+  <main aria-label="编程终端">
+    <header>
+      <div class="terminal-mark" aria-hidden="true">›_</div>
+      <div class="launch-title">
+        <h1>Claude Code</h1>
+        <p id="active-connection" aria-live="polite"></p>
+      </div>
+      <button id="open" class="primary" type="button" disabled>打开终端</button>
+    </header>
+    <form>
+      <fieldset id="settings" disabled>
+        <legend>模型连接</legend>
+        <div class="mode-picker">
+          <label><input name="mode" type="radio" value="moss" checked><span>跟随 Moss</span></label>
+          <label><input name="mode" type="radio" value="custom"><span>自定义连接</span></label>
+        </div>
+        <p class="hint" id="mode-hint"></p>
+        <div id="fields" hidden>
+          <label class="field">模型<input id="model" autocomplete="off" spellcheck="false"></label>
+          <label class="field">API URL<input id="url" type="url" placeholder="https://api.example.com" spellcheck="false"></label>
+          <label class="field">API Key<input id="key" type="password" autocomplete="new-password" spellcheck="false"></label>
+        </div>
+        <div class="actions">
+          <p role="status" id="status"></p>
+          <button id="save" type="submit" disabled>保存配置</button>
+        </div>
+      </fieldset>
+    </form>
+  </main>
+  <script type="module" src="./ui.mjs"></script>
+</body>
+</html>

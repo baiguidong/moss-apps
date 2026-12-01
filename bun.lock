@@ -118,6 +118,14 @@
         "@moss/app-settings": "workspace:*",
       },
     },
+    "apps/claude-code": {
+      "name": "@moss/claude-code-app",
+      "version": "0.1.0",
+      "dependencies": {
+        "@anthropic-ai/claude-code": "2.1.109",
+        "@moss/app-sdk": "workspace:*",
+      },
+    },
     "apps/code-map": {
       "name": "@moss/code-map-app",
       "version": "0.1.5",
@@ -957,6 +965,8 @@
 
     "@anthropic-ai/claude-agent-sdk-win32-x64": ["@anthropic-ai/claude-agent-sdk-win32-x64@0.3.303", "https://registry.npmmirror.com/@anthropic-ai/claude-agent-sdk-win32-x64/-/claude-agent-sdk-win32-x64-0.3.303.tgz", { "os": "win32", "cpu": "x64" }, "sha512-j5kABFEQ6x6T5AB/glmn0r9VwZRbzcH+nSEOWglB69ODNfkZA2btjcz9r794+2BLqJ9QAyswiYWcOX4sDz/RmQ=="],
 
+    "@anthropic-ai/claude-code": ["@anthropic-ai/claude-code@2.1.109", "https://registry.npmmirror.com/@anthropic-ai/claude-code/-/claude-code-2.1.109.tgz", { "optionalDependencies": { "@img/sharp-darwin-arm64": "^0.34.2", "@img/sharp-darwin-x64": "^0.34.2", "@img/sharp-linux-arm": "^0.34.2", "@img/sharp-linux-arm64": "^0.34.2", "@img/sharp-linux-x64": "^0.34.2", "@img/sharp-linuxmusl-arm64": "^0.34.2", "@img/sharp-linuxmusl-x64": "^0.34.2", "@img/sharp-win32-arm64": "^0.34.2", "@img/sharp-win32-x64": "^0.34.2" }, "bin": { "claude": "cli.js" } }, "sha512-jVy1TcNWzFP/PFbrVfKYNSWoxXe4HJw7wjnZxR72S+X/kSG4Q1d1gVrUsr4Ej7udHBSaCiStqkOI0vGiy9aKlg=="],
+
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "https://registry.npmmirror.com/@anthropic-ai/sdk/-/sdk-0.129.0.tgz", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
 
     "@antv/algorithm": ["@antv/algorithm@0.1.26", "https://registry.npmmirror.com/@antv/algorithm/-/algorithm-0.1.26.tgz", { "dependencies": { "@antv/util": "^2.0.13", "tslib": "^2.0.0" } }, "sha512-DVhcFSQ8YQnMNW34Mk8BSsfc61iC1sAnmcfYoXTAshYHuU50p/6b7x3QYaGctDNKWGvi1ub7mPcSY0bK+aN0qg=="],
@@ -1314,6 +1324,8 @@
     "@moss/browser-use-app": ["@moss/browser-use-app@workspace:apps/browser-use"],
 
     "@moss/buddy": ["@moss/buddy@workspace:apps/buddy"],
+
+    "@moss/claude-code-app": ["@moss/claude-code-app@workspace:apps/claude-code"],
 
     "@moss/code-map-app": ["@moss/code-map-app@workspace:apps/code-map"],
 

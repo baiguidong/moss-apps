@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${MOSS_NODE_PATH:?请从 Moss 内置终端运行 claude}" "${0%/*}/../launcher.mjs" "$@"
