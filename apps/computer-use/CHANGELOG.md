@@ -1,3 +1,7 @@
+## 0.2.8
+
+- Fix the Windows driver console, discover Start menu apps, and bind packaged app grants to their own windows. Enable the native tool in local interactive sessions.
+
 ## 0.2.7
 
 - Rebuild against Moss Core 0.1.25 and refresh the shared appearance/runtime snapshot.

@@ -105,7 +105,7 @@ export class ComputerUseService {
       const apps = await this.listApps(signal); this.guard(session, epoch);
       if (input.action === 'list_apps') {
         const q = String(input.query || '').toLowerCase();
-        const result = { apps: apps.filter(a => !q || `${a.name} ${a.bundleId}`.toLowerCase().includes(q)).map(a => ({ name: a.name, bundleId: a.bundleId, running: a.running })) };
+        const result = { apps: apps.filter(a => !q || `${a.name} ${a.bundleId} ${a.launch?.aumid || ''}`.toLowerCase().includes(q)).map(a => ({ name: a.name, bundleId: a.bundleId, running: a.running })) };
         return { structuredContent: result, content: [] };
       }
       const matches = apps.filter(a => a.bundleId === input.app || a.name === input.app);
@@ -130,7 +130,8 @@ export class ComputerUseService {
         if (this.platform === 'win32' && !previous.processes.some(p => p.pid === process.pid && p.started === process.started)) continue;
         const data = structured(await this.host.call('list_windows', { pid: process.pid, session: cuaSession }, signal));
         this.guard(session, epoch);
-        allWindows.push(...(data.windows || []).filter(w => w.pid === process.pid));
+        allWindows.push(...(data.windows || []).filter(w => w.pid === process.pid &&
+          (!app.aumid || process.windows.some(binding => binding.hwnd === Number(w.window_id) && binding.aumid === app.aumid))));
       }
       if (input.action === 'list_windows') return { content: [{ type: 'text', text: JSON.stringify({ windows: allWindows }) }], structuredContent: { windows: allWindows } };
       const windowId = windowNumber(input.window_id);
@@ -142,8 +143,9 @@ export class ComputerUseService {
         if (key === 'action') { if (input.ax_action !== undefined) args.action = input.ax_action; }
         else if (input[key] !== undefined) args[key] = input[key];
       }
-      const key = `${selectedProcess.pid}:${selectedProcess.started || ''}:${windowId}`;
+      const key = `${app.bundleId}:${selectedProcess.pid}:${selectedProcess.started || ''}:${windowId}`;
       if (input.action === 'get_window_state') {
+        args.tree_format = 'elements';
         args.max_elements = Math.min(Math.max(Number(args.max_elements) || 600, 1), 1500);
         args.max_depth = Math.min(Math.max(Number(args.max_depth) || 25, 1), 40);
         args.timeout_ms = 5000; args.max_image_dimension = 1440;
@@ -170,7 +172,7 @@ export class ComputerUseService {
       if (this.platform === 'win32') {
         if (args.action === 'press') delete args.action;
         if (args.action && !['invoke', 'expand'].includes(args.action)) throw new Error('Windows 元素动作仅支持 invoke 或 expand。');
-        await this.windowsApps.verify(selectedProcess, signal);
+        await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
         this.guard(session, epoch);
       }
       const result = await this.host.call(input.action, args, signal);

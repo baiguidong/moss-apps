@@ -8,7 +8,7 @@ import { DesktopControlSession } from '@moss/app-runtime/desktop-control';
 const row = (pid, executable = 'C:\\Apps\\editor.exe', started = '2026-10-11T01:00:00Z') => ({ pid, executable, started });
 const canonicalize = async value => typeof value === 'string' && /^[a-z]:\\[^"\r\n]*\.exe$/i.test(value) ? value.toLowerCase() : null;
 test('Windows binds null-ID and UWP running processes by executable, never shortcut basename', async () => {
-  const apps = new WindowsApps({ readProcesses: async () => [row(42), row(43), row(44, 'C:\\Other\\editor.exe')], canonicalize });
+  const apps = new WindowsApps({ readStartApps: async () => [], readProcesses: async () => [row(42), row(43), row(44, 'C:\\Other\\editor.exe')], canonicalize });
   const result = await apps.list([
     { pid: 42, running: true, kind: 'desktop', bundle_id: null },
     { pid: 43, running: true, kind: 'desktop', bundle_id: null },
@@ -32,11 +32,11 @@ test('Windows rejects PID reuse and unreadable process paths', async () => {
 function fixture({ checks = ['ax_capability', 'screen_capture_capability'], reused = false } = {}) {
   const calls = [], grants = [], session = { id: 'windows', originChannel: 'desktop' };
   let settings = { enabled: true }, processReads = 0;
-  const windowsApps = new WindowsApps({ canonicalize, readProcesses: async () => {
+  const windowsApps = new WindowsApps({ canonicalize, readStartApps: async () => [], readProcesses: async () => {
     processReads++;
     return [row(42, 'C:\\Apps\\editor.exe', reused && processReads >= 3 ? 'reused' : 'original')];
   } });
-  const host = { supported: true, client: {}, connection: { pid: 7, driverVersion: '0.34.0' }, async call(name, args) {
+  const host = { supported: true, client: {}, connection: { pid: 7, driverVersion: '0.35.4' }, async call(name, args) {
     calls.push({ name, args });
     if (name === 'check_permissions') throw new Error('Legacy PowerShell integrity diagnostics are unavailable');
     const data = name === 'health_report' ? { checks: checks.map(name => ({ name, status: 'pass' })) }
@@ -49,6 +49,26 @@ function fixture({ checks = ['ax_capability', 'screen_capture_capability'], reus
   const service = new ComputerUseService({ host, control, platform: 'win32', windowsApps }); control.adapter = service;
   return { host, service, calls, grants, session };
 }
+test('a packaged app grant only exposes its own HWNDs in a shared frame host', async () => {
+  const { service, session, host } = fixture();
+  const calculator = 'Microsoft.WindowsCalculator_test!App', settings = 'Windows.Settings_test!App';
+  const frame = { ...row(42, 'C:\\Windows\\System32\\ApplicationFrameHost.exe'),
+    windows: [{ hwnd: 123, aumid: calculator }, { hwnd: 124, aumid: settings }] };
+  service.windowsApps = new WindowsApps({ canonicalize, readProcesses: async () => [frame],
+    readStartApps: async () => [{ kind: 'uwp', bundle_id: calculator, name: '计算器' }] });
+  const call = host.call.bind(host);
+  host.call = async (name, args) => name === 'list_windows'
+    ? { structuredContent: { windows: [123, 124].map(window_id => ({ pid: 42, window_id })) } } : call(name, args);
+  const apps = await service.listApps();
+  assert.ok(!apps.some(a => a.executable));
+  const target = apps.find(a => a.aumid === calculator);
+  assert.notEqual(target.bundleId, apps.find(a => !a.running).bundleId);
+  const result = await service.invoke({ action: 'list_windows', app: target.bundleId }, session);
+  assert.deepEqual(result.structuredContent.windows.map(w => w.window_id), [123]);
+  await assert.rejects(service.invoke({ action: 'get_window_state', app: target.bundleId, window_id: '124' }, session), /不属于/);
+  frame.windows[0] = { hwnd: 123, aumid: settings };
+  await assert.rejects(service.windowsApps.verify(target.processes[0], undefined, calculator, 123), /所属应用已变化/);
+});
 test('Windows uses live UIA/capture probes and authenticated embedded connection, without TCC', async () => {
   const { service, calls } = fixture();
   const status = await service.check();
@@ -68,6 +88,7 @@ test('Windows authorizes the discovered executable, dispatches UIA expand, and c
   const { service, session, calls, grants } = fixture();
   const [app] = await service.listApps();
   const state = (await service.invoke({ action: 'get_window_state', app: app.bundleId, window_id: '123' }, session)).structuredContent;
+  assert.equal(calls.find(c => c.name === 'get_window_state').args.tree_format, 'elements');
   const input = { action: 'click', app: app.bundleId, window_id: '123', snapshot_id: state.snapshot_id, element_token: 's00000001:1', ax_action: 'expand' };
   await service.invoke(input, session);
   const click = calls.find(c => c.name === 'click');

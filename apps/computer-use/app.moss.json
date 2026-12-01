@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.computer-use",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "displayName": "电脑操控",
   "category": "automation",
   "keywords": [
@@ -13,13 +13,13 @@
   ],
   "description": "读取并操作已授权的 Windows 和 Mac 应用，支持截图、辅助功能树、点击、输入和快捷键。",
   "icon": "assets/icon.svg",
-  "hostApi": "^3.22.0",
+  "hostApi": "^3.25.0",
   "platforms": [
     "darwin-arm64",
     "darwin-x64",
     "win32-x64"
   ],
-  "toolScope": "session",
+  "toolScope": "global",
   "publisher": {
     "id": "moss",
     "name": "Moss"

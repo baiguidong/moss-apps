@@ -95,4 +95,4 @@ function copyNotices(name, resolver) {
 copyNotices('@modelcontextprotocol/sdk', require);
 copyNotices('zod', require);
 fs.writeFileSync(path.join(root, 'dist/native/versions.json'), JSON.stringify(Object.fromEntries(copied), null, 2) + '\n');
-console.log(`Bundled ${copied.size} packages and pinned Cua 0.34.0`);
+console.log(`Bundled ${copied.size} packages and pinned Cua 0.35.4`);
