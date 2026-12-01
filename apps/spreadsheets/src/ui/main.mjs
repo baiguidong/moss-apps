@@ -3,10 +3,9 @@ import './workbench.css'
 
 const bridge = window.mossApp
 const app = bridge && createAppClient(bridge)
-const ui = Object.fromEntries(['import', 'recent', 'sample', 'status', 'error', 'undo', 'redo', 'save', 'mode', 'grid', 'empty', 'activity', 'inspection', 'changes', 'change-list', 'history', 'history-panel', 'history-count', 'history-close', 'history-list', 'current', 'leave'].map(id => [id, document.getElementById(id)]))
+const ui = Object.fromEntries(['toolbar', 'status', 'error', 'undo', 'redo', 'save', 'mode', 'grid', 'activity', 'inspection', 'changes', 'change-list', 'history', 'history-panel', 'history-count', 'history-close', 'history-list', 'current', 'leave'].map(id => [id, document.getElementById(id)]))
 const historyDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const historyTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
-const recentKey = 'moss.spreadsheets.recent-workbooks.v1'
 const workPrefix = 'moss-spreadsheets://works/'
 const [routePath, routeQuery] = location.hash.split('?')
 const route = /^#\/runs\/([a-f0-9-]{36})$/.exec(routePath)
@@ -20,7 +19,6 @@ let busy = false
 let dirty = false
 let refreshTimer
 let subscription
-let recentItems = []
 let currentFile
 let savedChanges = []
 let previewChanged = false
@@ -28,25 +26,8 @@ let leaving = false
 let panel = ''
 let historyRequest = 0
 
-async function remember(work) {
-  const session = uri => new URL(uri).searchParams.get('session')
-  recentItems = [work, ...recentItems.filter(item => item.workId !== work.workId || session(item.uri) !== session(work.uri))].slice(0, 20)
-  renderRecent()
-  await app.storage.setItem(recentKey, recentItems)
-}
-
-function renderRecent() {
-  const options = recentItems.map(item => new Option(item.title, item.uri))
-  if (current && !options.some(option => option.value === current.uri)) {
-    options.unshift(new Option(current.title, current.uri))
-  }
-  ui.recent.replaceChildren(new Option('最近工作簿', ''), ...options)
-  ui.recent.value = current?.uri ?? ''
-}
-
 function setState(message = '') {
   ui.status.textContent = message
-  for (const control of [ui.import, ui.sample, ui.recent]) control.disabled = busy || !app
   for (const control of [ui.undo, ui.redo]) control.disabled = busy || !current || Boolean(current.historical)
   ui.save.disabled = busy || !dirty || !current || Boolean(current.historical)
   ui.mode.disabled = busy
@@ -265,7 +246,6 @@ async function openWorkbook(uri, { historical = false, snapshot, sheet, cell } =
   clearTimeout(refreshTimer)
   subscription?.dispose()
   if (book) univerAPI.disposeUnit(book.getId())
-  ui.empty.hidden = true
   ui.grid.hidden = false
   const data = {
     id: crypto.randomUUID(),
@@ -282,35 +262,16 @@ async function openWorkbook(uri, { historical = false, snapshot, sheet, cell } =
     refreshTimer = setTimeout(updateDirty, 100)
   })
   dirty = false
-  const { title, workId, revision } = info
-  current = { uri: info.uri, title, workId, revision, historical, snapshot }
+  current = { uri: info.uri, revision: info.revision, historical, snapshot }
   ui.activity.hidden = false
   ui.current.hidden = !historical
   if (!historical) {
     currentFile = current
     savedChanges = []
-    await remember({ uri: current.uri, title, workId })
   }
   focusCell(sheet, cell)
   renderChanges([], false)
   if (panel === 'history') await renderHistory()
-}
-
-async function taskResult(receipt, uri) {
-  const deadline = Date.now() + 120_000
-  while (Date.now() < deadline) {
-    const state = await app.actions.invoke('editor.status', { id: receipt.id, ...(uri ? { uri } : {}) })
-    if (state.status === 'succeeded') return state.uri
-    if (['failed', 'canceled', 'cancelled'].includes(state.status)) throw new Error(state.message || '工作簿处理失败')
-    await new Promise(resolve => setTimeout(resolve, 220))
-  }
-  throw new Error('工作簿仍在处理，请稍后从会话打开。')
-}
-
-async function start(input) {
-  const receipt = await app.actions.invoke('editor.start', input)
-  await openWorkbook(await taskResult(receipt))
-  return '工作簿已打开'
 }
 
 function confirmSwitch() {
@@ -336,35 +297,6 @@ async function save() {
   return '已保存'
 }
 
-ui.sample.addEventListener('click', () => perform('正在创建报价示例…', () => start({
-  title: 'Univer 报价测试工作簿',
-  sheets: [
-    { name: '报价', widths: [26, 12, 14, 18], rows: [
-      ['项目', '数量', '单价', '折后金额'],
-      ['办公套件', 2, { value: 100, numFmt: '0.00' }, { formula: "ROUND(B2*C2*(1-'参数'!B2),2)", numFmt: '0.00' }],
-      ['实施服务', 1, { value: 250, numFmt: '0.00' }, { formula: "ROUND(B3*C3*(1-'参数'!B2),2)", numFmt: '0.00' }],
-      ['合计', null, null, { formula: 'SUM(D2:D3)', numFmt: '0.00' }],
-    ] },
-    { name: '参数', widths: [22, 16], rows: [['参数', '取值'], ['折扣', { value: 0.1, numFmt: '0%' }]] },
-  ],
-})))
-ui.import.addEventListener('click', () => {
-  if (!confirmSwitch()) return
-  void perform('正在打开工作簿…', async () => {
-    const result = await app.host.request('moss.local-files/v1', 'pick', {
-      kind: 'file', multiple: false,
-    })
-    const sourcePath = result.paths[0]
-    if (!sourcePath) return
-    const title = sourcePath.split(/[/\\]/).at(-1).replace(/\.(xlsx|csv|tsv)$/i, '').slice(0, 120)
-    return start({ title, mode: 'read', sourcePath })
-  })
-})
-ui.recent.addEventListener('change', () => {
-  const uri = ui.recent.value
-  renderRecent()
-  if (uri && uri !== current?.uri && confirmSwitch()) void perform('正在加载工作簿…', () => openWorkbook(uri))
-})
 ui.save.addEventListener('click', () => perform('正在保存…', save))
 ui.undo.addEventListener('click', async () => { await runtime.univerAPI.undo(); updateDirty() })
 ui.redo.addEventListener('click', async () => { await runtime.univerAPI.redo(); updateDirty() })
@@ -408,10 +340,7 @@ ui.mode.addEventListener('change', () => {
 })
 if (inline) {
   document.documentElement.dataset.editorInline = ''
-  ui.import.hidden = true
-  ui.recent.hidden = true
-  ui.sample.hidden = true
-  const controls = document.querySelector('.workbook-actions')
+  const controls = ui.toolbar.querySelector('.workbook-actions')
   const layout = new ResizeObserver(() => {
     document.documentElement.style.setProperty('--inline-tools-width', Math.ceil(controls.offsetWidth + 10) + 'px')
     document.documentElement.style.setProperty('--inspection-width', ui.inspection.offsetWidth + 'px')
@@ -427,15 +356,12 @@ document.addEventListener('keydown', event => {
   }
 }, { capture: true })
 
-if (!app) {
-  feedback(new Error('请在 Moss 中打开表格工作台。'))
-  setState()
+const session = query.get('session')
+if (app && route && session) {
+  ui.toolbar.hidden = false
+  const uri = new URL(workPrefix + route[1])
+  uri.searchParams.set('session', session)
+  void perform('正在加载工作簿…', () => openWorkbook(uri.href, { sheet: query.get('sheet'), cell: query.get('cell') }))
 } else {
-  void perform('正在加载工作簿…', async () => {
-    const stored = await app.storage.getItem(recentKey)
-    if (Array.isArray(stored)) recentItems = stored
-    renderRecent()
-    const session = query.get('session')
-    if (route && session) await openWorkbook(workPrefix + route[1] + '?session=' + session, { sheet: query.get('sheet'), cell: query.get('cell') })
-  })
+  feedback(new Error('请在 Moss 的工作簿预览中打开编辑器。'))
 }
