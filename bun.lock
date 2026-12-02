@@ -149,7 +149,7 @@
     },
     "apps/codex": {
       "name": "@moss/codex-app",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@anthropic-ai/sdk": "0.129.0",
         "@moss/terminal-app": "workspace:*",
@@ -537,7 +537,7 @@
     },
     "apps/opencode": {
       "name": "@moss/opencode-app",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@moss/terminal-app": "workspace:*",
       },

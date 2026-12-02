@@ -1,9 +1,11 @@
 const el = id => document.getElementById(id)
 const api = window.mossApp
-const form = document.querySelector('form')
+const form = el('connection')
 let instance
 let saving = false
 let opening = false
+let replying = false
+let sessionId
 
 function status(message, error = false) {
   el('status').textContent = message
@@ -26,6 +28,9 @@ function refresh() {
   el('open').disabled = !api?.app?.openTerminal || !instance || opening || saving || dirty
   el('open').textContent = opening ? '正在打开…' : '打开终端'
   el('active-connection').textContent = config.custom ? '当前模型 · ' + config.model : '当前连接 · 跟随 Moss'
+  el('send').disabled = !instance || !api?.app?.sendTerminalMessage || dirty || saving || replying || !el('prompt').value.trim()
+  el('send').hidden = replying
+  el('stop').hidden = !replying
   return dirty
 }
 
@@ -71,3 +76,44 @@ try {
   refresh()
   if (!api.app.openTerminal) status('请在 Moss 桌面端打开终端。')
 } catch (error) { status(error.message, true) }
+
+function addMessage(label, content) {
+  const message = document.createElement('article')
+  const author = document.createElement('strong')
+  author.textContent = label
+  const body = document.createElement('div')
+  body.textContent = content
+  message.append(author, body)
+  el('messages').append(message)
+  message.scrollIntoView({ block: 'nearest' })
+}
+el('prompt').oninput = refresh
+el('prompt').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault()
+    if (!el('send').disabled) el('composer').requestSubmit()
+  }
+}
+el('composer').onsubmit = async event => {
+  event.preventDefault()
+  if (el('send').disabled) return
+  const prompt = el('prompt')
+  const message = prompt.value
+  replying = true
+  prompt.value = ''
+  refresh()
+  addMessage('你', message)
+  el('chat-status').textContent = '正在回复…'
+  try {
+    const result = await api.app.sendTerminalMessage({ message, sessionId })
+    sessionId = result.sessionId
+    addMessage(document.title, result.text)
+    el('chat-status').textContent = ''
+  } catch (error) {
+    el('chat-status').textContent = error.message
+    if (!prompt.value) prompt.value = message
+  } finally { replying = false; refresh(); prompt.focus() }
+}
+el('stop').onclick = async () => {
+  try { await api.app.stopTerminalMessage() } catch (error) { el('chat-status').textContent = error.message }
+}

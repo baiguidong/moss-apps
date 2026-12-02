@@ -34,7 +34,7 @@ export async function buildTerminalApp(protocol) {
   await fs.writeFile('dist/ui/index.html', html.replaceAll('{{title}}', manifest.displayName).replaceAll('{{protocol}}', protocol))
   await fs.writeFile('dist/bin/' + command, '#!/bin/sh\nexec "${MOSS_NODE_PATH:?请从 Moss 终端启动}" "${0%/*}/../launcher.mjs" "$@"\n', { mode: 0o755 })
   await fs.writeFile('dist/bin/' + command + '.cmd', '@echo off\r\n"%MOSS_NODE_PATH%" "%~dp0..\\launcher.mjs" %*\r\n')
-  for (const [entry, output] of [[fileURLToPath(new URL('./backend.mjs', import.meta.url)), 'dist/backend/main.mjs'], ['src/launcher.mjs', 'dist/launcher.mjs']]) {
+  for (const [entry, output] of [[fileURLToPath(new URL('./backend.mjs', import.meta.url)), 'dist/backend/main.mjs'], ['src/launcher.mjs', 'dist/launcher.mjs'], ['src/chat.mjs', 'dist/chat.mjs']]) {
     execFileSync('bun', ['build', entry, '--target=node', '--format=esm', '--outfile=' + output], { stdio: 'inherit' })
   }
 }

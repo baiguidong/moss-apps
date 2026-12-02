@@ -1,9 +1,10 @@
 import http from 'node:http'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 
 function parts(content) {
   if (typeof content === 'string') return [{ type: 'text', text: content }]
+  if (!Array.isArray(content)) throw new Error('消息缺少有效的 content 字段')
   return content.map(part => {
     if (part.type === 'input_image') {
       const data = /^data:([^;]+);base64,(.+)$/s.exec(part.image_url)
@@ -14,7 +15,29 @@ function parts(content) {
   })
 }
 
-export function messagesRequest(input, model) {
+function wireName(name, namespace) {
+  if (!namespace) return name
+  return 'ns_' + createHash('sha256').update(JSON.stringify([namespace, name])).digest('hex').slice(0, 12) + '_' + name.slice(0, 44)
+}
+
+function toolDeclarations(input) {
+  const declarations = new Map()
+  function add(tools, namespace) {
+    for (const tool of tools || []) {
+      if (tool.type === 'namespace') add(tool.tools, tool.name)
+      else if (tool.type === 'function' || tool.type === 'custom') {
+        declarations.set(wireName(tool.name, namespace), { ...tool, namespace })
+      }
+    }
+  }
+  if (Array.isArray(input.input)) {
+    for (const item of input.input) if (item.type === 'additional_tools') add(item.tools)
+  }
+  add(input.tools)
+  return declarations
+}
+
+export function messagesRequest(input, model, declarations = toolDeclarations(input)) {
   const system = input.instructions ? [input.instructions] : []
   const messages = []
   function append(role, blocks) {
@@ -23,24 +46,26 @@ export function messagesRequest(input, model) {
     else messages.push({ role, content: blocks })
   }
   for (const item of typeof input.input === 'string' ? [{ role: 'user', content: input.input }] : input.input) {
+    if (item.type === 'additional_tools') continue
     if (item.role === 'developer' || item.role === 'system') system.push(...parts(item.content).map(part => part.text))
     else if (item.role) append(item.role, parts(item.content))
     else if (item.type === 'function_call' || item.type === 'custom_tool_call') {
       const args = item.type === 'function_call' ? JSON.parse(item.arguments) : { input: item.input }
-      append('assistant', [{ type: 'tool_use', id: item.call_id, name: item.name, input: args }])
+      append('assistant', [{ type: 'tool_use', id: item.call_id, name: wireName(item.name, item.namespace), input: args }])
     } else if (item.type === 'function_call_output' || item.type === 'custom_tool_call_output') {
       append('user', [{ type: 'tool_result', tool_use_id: item.call_id, content: typeof item.output === 'string' ? item.output : parts(item.output) }])
     } else if (item.type !== 'reasoning') throw new Error('不支持的会话内容 ' + item.type)
   }
-  const tools = (input.tools || []).filter(tool => tool.type === 'function' || tool.type === 'custom').map(tool => ({
-    name: tool.name, description: tool.description || tool.name,
+  const tools = [...declarations].map(([name, tool]) => ({
+    name, description: tool.description || tool.name,
     input_schema: tool.parameters || { type: 'object', properties: { input: { type: 'string' } }, required: ['input'] },
   }))
   return { model, system: system.join('\n\n'), messages, max_tokens: input.max_output_tokens || 8192, ...(tools.length ? { tools } : {}) }
 }
 
 async function respond(client, model, input, res, signal) {
-  const payload = messagesRequest(input, model)
+  const declarations = toolDeclarations(input)
+  const payload = messagesRequest(input, model, declarations)
   const stream = await client.messages.create({ ...payload, stream: true }, { signal })
   const response = { id: 'resp_' + randomUUID(), object: 'response', model, status: 'in_progress', output: [] }
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
@@ -57,9 +82,10 @@ async function respond(client, model, input, res, signal) {
       let item
       if (block.type === 'text') item = { id: 'msg_' + randomUUID(), type: 'message', role: 'assistant', content: [] }
       if (block.type === 'tool_use') {
-        const custom = input.tools?.some(tool => tool.name === block.name && tool.type === 'custom')
+        const tool = declarations.get(block.name)
+        const custom = tool?.type === 'custom'
         item = { id: 'tool_' + randomUUID(), type: custom ? 'custom_tool_call' : 'function_call',
-          call_id: block.id, name: block.name, ...(custom ? { input: '' } : { arguments: '' }) }
+          call_id: block.id, name: tool?.name || block.name, ...(tool?.namespace ? { namespace: tool.namespace } : {}), ...(custom ? { input: '' } : { arguments: '' }) }
       }
       if (!item) continue
       const index = response.output.push(item) - 1

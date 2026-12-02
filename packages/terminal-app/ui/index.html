@@ -14,11 +14,22 @@
         <h1>{{title}}</h1>
         <p id="active-connection" aria-live="polite"></p>
       </div>
-      <button id="open" class="primary" type="button" disabled>打开终端</button>
+      <button id="open" type="button" disabled>打开终端</button>
     </header>
-    <form data-protocol="{{protocol}}">
+    <section aria-label="对话" class="chat">
+      <div id="messages" role="log" aria-live="polite"></div>
+      <form id="composer">
+        <textarea id="prompt" aria-label="消息" placeholder="给 {{title}} 发消息…" rows="2" maxlength="131072"></textarea>
+        <div class="actions"><p id="chat-status" role="status"></p>
+          <button id="stop" type="button" hidden>停止</button>
+          <button id="send" class="primary" type="submit" disabled>发送</button>
+        </div>
+      </form>
+    </section>
+    <details><summary>模型连接</summary>
+    <form id="connection" data-protocol="{{protocol}}">
       <fieldset id="settings" disabled>
-        <legend>模型连接</legend>
+        <legend class="sr-only">模型连接</legend>
         <div class="mode-picker">
           <label><input name="mode" type="radio" value="moss" checked><span>跟随 Moss</span></label>
           <label><input name="mode" type="radio" value="custom"><span>自定义连接</span></label>
@@ -35,6 +46,7 @@
         </div>
       </fieldset>
     </form>
+    </details>
   </main>
   <script type="module" src="./ui.mjs"></script>
 </body>
