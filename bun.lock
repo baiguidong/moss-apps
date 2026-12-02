@@ -120,10 +120,10 @@
     },
     "apps/claude-code": {
       "name": "@moss/claude-code-app",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "dependencies": {
         "@anthropic-ai/claude-code": "2.1.109",
-        "@moss/app-sdk": "workspace:*",
+        "@moss/terminal-app": "workspace:*",
       },
     },
     "apps/code-map": {

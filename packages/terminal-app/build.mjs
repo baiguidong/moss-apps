@@ -4,9 +4,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-export async function buildTerminalApp(protocol) {
-  const manifest = JSON.parse(await fs.readFile('app.moss.json', 'utf8'))
-  const command = manifest.navigation.terminal
+async function bundleNativeRuntime(manifest) {
   const platform = manifest.platforms.length === 1 ? manifest.platforms[0] : process.platform + '-' + process.arch
   const lock = JSON.parse(await fs.readFile('cli-lock.json', 'utf8'))[platform]
   const checksum = bytes => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
@@ -20,8 +18,6 @@ export async function buildTerminalApp(protocol) {
     if (checksum(archive) !== lock.integrity) throw new Error('CLI 发行文件校验失败')
     if (cacheFile) { await fs.mkdir(cache, { recursive: true }); await fs.writeFile(cacheFile, archive) }
   }
-  await fs.rm('dist', { recursive: true, force: true })
-  await fs.mkdir('dist/bin', { recursive: true })
   // Keep each signed package member within the Host's per-file limit.
   const partSize = 64 * 1024 ** 2
   const parts = Math.ceil(archive.length / partSize)
@@ -29,6 +25,14 @@ export async function buildTerminalApp(protocol) {
     await fs.writeFile('dist/native.tgz.' + part, archive.subarray(part * partSize, (part + 1) * partSize))
   }
   await fs.writeFile('dist/native.json', JSON.stringify({ platform, parts, digest: createHash('sha256').update(archive).digest('hex') }))
+}
+
+export async function buildTerminalApp(protocol, bundleRuntime = bundleNativeRuntime) {
+  const manifest = JSON.parse(await fs.readFile('app.moss.json', 'utf8'))
+  const command = manifest.navigation.terminal
+  await fs.rm('dist', { recursive: true, force: true })
+  await fs.mkdir('dist/bin', { recursive: true })
+  await bundleRuntime(manifest)
   await fs.cp(new URL('./ui/', import.meta.url), 'dist/ui', { recursive: true })
   const html = await fs.readFile('dist/ui/index.html', 'utf8')
   await fs.writeFile('dist/ui/index.html', html.replaceAll('{{title}}', manifest.displayName).replaceAll('{{protocol}}', protocol))

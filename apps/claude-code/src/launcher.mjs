@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 async function launch() {
   const { MOSS_CLAUDE_ENDPOINT: endpoint, MOSS_CLAUDE_TICKET: ticket, MOSS_CLAUDE_DATA: data } = process.env
-  if (!endpoint || !ticket || !data) throw new Error('请从 Moss 的编程终端启动 Claude。')
+  if (!endpoint || !ticket || !data) throw new Error('请从 Moss 打开 Claude Code。')
   const config = path.join(data, 'config')
   const profile = path.join(data, 'home')
   for (const dir of [config, profile]) await fs.mkdir(dir, { recursive: true, mode: 0o700 })

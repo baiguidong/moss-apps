@@ -1,15 +1,15 @@
 {
   "name": "@moss/claude-code-app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check src/launcher.mjs && node --check src/ui/ui.mjs",
+    "check": "node --check src/launcher.mjs && node --check src/chat.mjs",
     "test": "node --test src/launcher.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.109",
-    "@moss/app-sdk": "workspace:*"
+    "@moss/terminal-app": "workspace:*"
   }
 }
