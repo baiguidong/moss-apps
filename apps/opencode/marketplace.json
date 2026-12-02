@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.opencode",
+  "summary": "随包提供 OpenCode CLI，独立保存配置和会话。",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "license": "MIT"
+}

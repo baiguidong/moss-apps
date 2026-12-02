@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "custom": {
+      "type": "boolean",
+      "title": "使用自定义连接",
+      "default": false
+    },
+    "model": {
+      "type": "string",
+      "title": "模型"
+    },
+    "url": {
+      "type": "string",
+      "title": "API URL"
+    }
+  }
+}

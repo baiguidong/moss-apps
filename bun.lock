@@ -147,6 +147,14 @@
         "vite": "7.1.10",
       },
     },
+    "apps/codex": {
+      "name": "@moss/codex-app",
+      "version": "0.1.0",
+      "dependencies": {
+        "@anthropic-ai/sdk": "0.129.0",
+        "@moss/terminal-app": "workspace:*",
+      },
+    },
     "apps/computer-use": {
       "name": "@moss/computer-use-app",
       "version": "0.2.8",
@@ -527,6 +535,13 @@
         "vite": "7.1.10",
       },
     },
+    "apps/opencode": {
+      "name": "@moss/opencode-app",
+      "version": "0.1.0",
+      "dependencies": {
+        "@moss/terminal-app": "workspace:*",
+      },
+    },
     "apps/openim": {
       "name": "@moss/openim-app",
       "version": "0.2.19",
@@ -899,6 +914,13 @@
       },
       "devDependencies": {
         "@types/react": "19.2.2",
+      },
+    },
+    "packages/terminal-app": {
+      "name": "@moss/terminal-app",
+      "version": "0.1.0",
+      "dependencies": {
+        "@moss/app-sdk": "workspace:*",
       },
     },
     "vendor/moss-core/packages/app-runtime": {
@@ -1329,6 +1351,8 @@
 
     "@moss/code-map-app": ["@moss/code-map-app@workspace:apps/code-map"],
 
+    "@moss/codex-app": ["@moss/codex-app@workspace:apps/codex"],
+
     "@moss/computer-use-app": ["@moss/computer-use-app@workspace:apps/computer-use"],
 
     "@moss/creation-apps": ["@moss/creation-apps@workspace:packages/creation-apps"],
@@ -1377,6 +1401,8 @@
 
     "@moss/memory-app": ["@moss/memory-app@workspace:apps/memory"],
 
+    "@moss/opencode-app": ["@moss/opencode-app@workspace:apps/opencode"],
+
     "@moss/openim-app": ["@moss/openim-app@workspace:apps/openim"],
 
     "@moss/pdf-tools-app": ["@moss/pdf-tools-app@workspace:apps/pdf-tools"],
@@ -1394,6 +1420,8 @@
     "@moss/telegram-app": ["@moss/telegram-app@workspace:apps/telegram"],
 
     "@moss/templates-app": ["@moss/templates-app@workspace:apps/templates"],
+
+    "@moss/terminal-app": ["@moss/terminal-app@workspace:packages/terminal-app"],
 
     "@moss/trace-app": ["@moss/trace-app@workspace:apps/trace"],
 

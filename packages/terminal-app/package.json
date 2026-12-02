@@ -1,0 +1,8 @@
+{
+  "name": "@moss/terminal-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./build": "./build.mjs", "./launch": "./launch.mjs" },
+  "dependencies": { "@moss/app-sdk": "workspace:*" }
+}

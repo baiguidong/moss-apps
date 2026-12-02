@@ -1,0 +1,15 @@
+{
+  "name": "@moss/codex-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node --check src/launcher.mjs",
+    "test": "node --test src/*.test.mjs"
+  },
+  "dependencies": {
+    "@moss/terminal-app": "workspace:*",
+    "@anthropic-ai/sdk": "0.129.0"
+  }
+}

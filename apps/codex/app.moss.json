@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.codex",
+  "version": "0.1.0",
+  "displayName": "Codex",
+  "category": "development",
+  "keywords": [
+    "Codex",
+    "REPL",
+    "终端"
+  ],
+  "description": "在 Moss 的独立终端中运行 Codex，使用当前模型或自定义连接。",
+  "hostApi": "^3.27.0",
+  "publisher": {
+    "id": "moss",
+    "name": "Moss"
+  },
+  "navigation": {
+    "location": "more",
+    "viewId": "home",
+    "terminal": "codex"
+  },
+  "ui": {
+    "entry": "dist/ui/index.html",
+    "window": {
+      "width": 640,
+      "height": 480,
+      "resizable": true
+    }
+  },
+  "backend": {
+    "entry": "dist/backend/main.mjs",
+    "runtime": "node",
+    "apiVersion": 1,
+    "lifecycle": "on-demand",
+    "actions": [],
+    "configuration": {
+      "schema": "schemas/config.json",
+      "secrets": "schemas/secrets.json"
+    }
+  },
+  "permissions": [
+    "terminal:codex"
+  ],
+  "contributes": {
+    "views": [
+      {
+        "id": "home",
+        "title": "Codex",
+        "route": "#/"
+      }
+    ]
+  },
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ]
+}
