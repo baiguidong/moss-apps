@@ -172,6 +172,10 @@
         "vite": "7.1.10",
       },
     },
+    "apps/data-analyst": {
+      "name": "@moss/data-analyst-app",
+      "version": "0.2.1",
+    },
     "apps/data-workbench": {
       "name": "@moss/data-workbench-app",
       "version": "0.2.2",
@@ -1356,6 +1360,8 @@
     "@moss/computer-use-app": ["@moss/computer-use-app@workspace:apps/computer-use"],
 
     "@moss/creation-apps": ["@moss/creation-apps@workspace:packages/creation-apps"],
+
+    "@moss/data-analyst-app": ["@moss/data-analyst-app@workspace:apps/data-analyst"],
 
     "@moss/data-workbench-app": ["@moss/data-workbench-app@workspace:apps/data-workbench"],
 

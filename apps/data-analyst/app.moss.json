@@ -1,0 +1,92 @@
+{
+  "id": "moss.data-analyst",
+  "displayName": "数据分析师",
+  "description": "在 Moss 会话中使用 Anthropic 的 10 个数据分析技能。",
+  "category": "data",
+  "keywords": [
+    "数据分析",
+    "SQL",
+    "统计",
+    "可视化"
+  ],
+  "toolScope": "session",
+  "publisher": {
+    "id": "moss",
+    "name": "Moss"
+  },
+  "schemaVersion": 2,
+  "version": "0.2.1",
+  "hostApi": "^3.29.0",
+  "permissions": [],
+  "navigation": {
+    "location": "none"
+  },
+  "discovery": {
+    "group": "local",
+    "kind": "app"
+  },
+  "contributes": {
+    "skills": [
+      {
+        "id": "analyze",
+        "title": "综合分析",
+        "description": "Answer data questions -- from quick lookups to full analyses. Use when looking up a single metric, investigating what's driving a trend or drop, comparing segments over time, or preparing a formal data report for stakeholders.",
+        "path": "resources/skills/analyze/SKILL.md"
+      },
+      {
+        "id": "build-dashboard",
+        "title": "构建看板",
+        "description": "Build an interactive HTML dashboard with charts, filters, and tables. Use when creating an executive overview with KPI cards, turning query results into a shareable self-contained report, building a team monitoring snapshot, or needing multiple charts with filters in one browser-openable file.",
+        "path": "resources/skills/build-dashboard/SKILL.md"
+      },
+      {
+        "id": "create-viz",
+        "title": "生成图表",
+        "description": "Create publication-quality visualizations with Python. Use when turning query results or a DataFrame into a chart, selecting the right chart type for a trend or comparison, generating a plot for a report or presentation, or needing an interactive chart with hover and zoom.",
+        "path": "resources/skills/create-viz/SKILL.md"
+      },
+      {
+        "id": "data-context-extractor",
+        "title": "整理业务数据知识",
+        "description": "Generate or improve a company-specific data analysis skill from warehouse metadata and analyst knowledge.",
+        "path": "resources/skills/data-context-extractor/SKILL.md"
+      },
+      {
+        "id": "data-visualization",
+        "title": "可视化设计",
+        "description": "Create effective data visualizations with Python (matplotlib, seaborn, plotly). Use when building charts, choosing the right chart type for a dataset, creating publication-quality figures, or applying design principles like accessibility and color theory.",
+        "path": "resources/skills/data-visualization/SKILL.md"
+      },
+      {
+        "id": "explore-data",
+        "title": "探索数据",
+        "description": "Profile and explore a dataset to understand its shape, quality, and patterns. Use when encountering a new table or file, checking null rates and column distributions, spotting data quality issues like duplicates or suspicious values, or deciding which dimensions and metrics to analyze.",
+        "path": "resources/skills/explore-data/SKILL.md"
+      },
+      {
+        "id": "sql-queries",
+        "title": "SQL 查询方法",
+        "description": "Write correct, performant SQL across all major data warehouse dialects (Snowflake, BigQuery, Databricks, PostgreSQL, etc.). Use when writing queries, optimizing slow SQL, translating between dialects, or building complex analytical queries with CTEs, window functions, or aggregations.",
+        "path": "resources/skills/sql-queries/SKILL.md"
+      },
+      {
+        "id": "statistical-analysis",
+        "title": "统计分析",
+        "description": "Apply statistical methods including descriptive stats, trend analysis, outlier detection, and hypothesis testing. Use when analyzing distributions, testing for significance, detecting anomalies, computing correlations, or interpreting statistical results.",
+        "path": "resources/skills/statistical-analysis/SKILL.md"
+      },
+      {
+        "id": "validate-data",
+        "title": "复核分析",
+        "description": "QA an analysis before sharing -- methodology, accuracy, and bias checks. Use when reviewing an analysis before a stakeholder presentation, spot-checking calculations and aggregation logic, verifying a SQL query's results look right, or assessing whether conclusions are actually supported by the data.",
+        "path": "resources/skills/validate-data/SKILL.md"
+      },
+      {
+        "id": "write-query",
+        "title": "编写查询",
+        "description": "Write optimized SQL for your dialect with best practices. Use when translating a natural-language data need into SQL, building a multi-CTE query with joins and aggregations, optimizing a query against a large partitioned table, or getting dialect-specific syntax for Snowflake, BigQuery, Postgres, etc.",
+        "path": "resources/skills/write-query/SKILL.md"
+      }
+    ]
+  }
+}

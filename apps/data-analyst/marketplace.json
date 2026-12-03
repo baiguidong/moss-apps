@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.data-analyst",
+  "summary": "在 Moss 会话中使用 Anthropic 的 10 个数据分析技能。",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "win32-x64",
+    "linux-x64"
+  ],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/data-analyst",
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "license": "Apache-2.0"
+}
