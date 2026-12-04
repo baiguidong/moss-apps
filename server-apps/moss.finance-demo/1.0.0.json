@@ -1,0 +1,20 @@
+{
+  "id": "moss.finance-demo",
+  "version": "1.0.0",
+  "executionTarget": "server",
+  "displayName": "财务智能体 Demo",
+  "description": "查询当前员工的演示报销进度",
+  "adapter": "finance-demo/v1",
+  "tools": [
+    "expense_status"
+  ],
+  "prompts": [
+    "explain_expense"
+  ],
+  "skills": [
+    {
+      "name": "报销查询",
+      "uri": "moss-skill://finance/expense-status/SKILL.md"
+    }
+  ]
+}

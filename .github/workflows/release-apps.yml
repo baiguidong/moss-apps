@@ -111,6 +111,8 @@ jobs:
       pages: write
       id-token: write
     uses: ./.github/workflows/publish-catalog.yml
+    secrets:
+      MOSS_APP_SIGNING_PRIVATE_KEY: ${{ secrets.MOSS_APP_SIGNING_PRIVATE_KEY }}
   result:
     needs: [plan, release, cleanup, catalog]
     if: always() && !cancelled()
