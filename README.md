@@ -211,4 +211,4 @@ SDK 源码只在 Moss Core 的 `packages/app-sdk` 维护。本仓库通过 Git �
 
 当前版本在 `app.moss.json` 根级声明 `navigation`，要求 Host API >=3.4.0。操作页使用 `more`，配置页使用 `settings` 并在 `contributes.settings` 中声明分组，纯后台使用 `none`。新建 App 必须按用途选择，仓库校验拒绝缺失声明；编辑与源码恢复保留原位置。飞书、电脑操控和分步思考均进入“设置 → Apps”；分步思考保留 `toolScope: "global"`，设置页提供状态与重连操作。具体契约与示例见 [Core 创建规则](https://github.com/baiguidong/moss/blob/main/ui/docs/app-authoring.md)。
 
-服务端应用使用 `server-apps/<应用 ID>/<版本>.json` 声明版本、私有适配器和 MCP 能力。新增版本时添加新文件，保留既有版本内容。合入 main 后，市场发布任务用 Moss 发布密钥签署清单，将 `v1/server-apps.json` 与桌面索引一并发布到 GitHub Pages。企业在自己的网关部署声明所需的适配器，并在管理后台配置业务凭据后发布给员工。
+服务端应用使用 `server-apps/<应用 ID>/<版本>/release.json` 声明版本、MCP 能力，同目录的 server.mjs 是包含运行依赖的 Node 入口。新增版本时添加新文件，保留既有版本内容。合入 main 后，市场发布任务用 Moss 发布密钥签署清单，将 `v1/server-apps.json` 与桌面索引一并发布到 GitHub Pages。CI 同时生成 ZIP，并把校验摘要签入清单。企业管理员安装时由宿主下载包，以通用 Node 镜像启动应用容器。应用监听 8080，提供 GET /healthz 和 POST /mcp。

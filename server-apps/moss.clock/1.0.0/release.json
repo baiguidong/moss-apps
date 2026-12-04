@@ -1,0 +1,4 @@
+{
+  "id":"moss.clock","version":"1.0.0","executionTarget":"server","displayName":"世界时钟",
+  "description":"查询指定时区的当前时间","adapter":"node/mcp","tools":["current_time"],"prompts":[],"skills":[]
+}
