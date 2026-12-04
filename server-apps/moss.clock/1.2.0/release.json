@@ -1,0 +1,22 @@
+{
+  "id": "moss.clock",
+  "version": "1.2.0",
+  "executionTarget": "server",
+  "displayName": "世界时钟",
+  "description": "查询世界各地的时间、换算会议时间，比较两个时区的时差。",
+  "adapter": "node/mcp-no-credentials",
+  "tools": [
+    "current_time",
+    "convert_time",
+    "compare_zones"
+  ],
+  "prompts": [
+    "plan_meeting"
+  ],
+  "skills": [
+    {
+      "name": "跨时区排会",
+      "uri": "moss://clock/skills/meeting"
+    }
+  ]
+}
