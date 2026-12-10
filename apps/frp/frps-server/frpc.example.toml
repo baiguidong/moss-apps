@@ -1,0 +1,72 @@
+# 内网服务所在机器的 frpc.toml。替换地址和 token，serverPort 填 frps 的 bindPort。
+serverAddr = "203.0.113.10"
+serverPort = 7000
+auth.method = "token"
+auth.token = "替换为安装时生成的 token"
+
+# start 列出要运行的代理 name。示例默认只启动 web-tcp。
+start = ["web-tcp"]
+
+# tcp：通过 http://公网IP:6000 访问本地 HTTP 服务。
+[[proxies]]
+name = "web-tcp"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8080
+remotePort = 6000
+
+# udp：发往公网 6001/UDP 的数据报转到本地 UDP 服务。
+[[proxies]]
+name = "echo-udp"
+type = "udp"
+localIP = "127.0.0.1"
+localPort = 9000
+remotePort = 6001
+
+# http：frps 启用 vhostHTTPPort。让站点域名指向 frps。
+[[proxies]]
+name = "web-http"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 8080
+customDomains = ["app.example.com"]
+# 若 frps 配了 subDomainHost，可把上一行换为 subdomain = "app"。
+
+# https：frps 启用 vhostHTTPSPort。本地 8443 提供 HTTPS，证书覆盖访问域名。
+[[proxies]]
+name = "web-https"
+type = "https"
+localIP = "127.0.0.1"
+localPort = 8443
+customDomains = ["app.example.com"]
+
+# tcpmux：frps 启用 tcpmuxHTTPConnectPort。访问端向它发送目标为 catalog 的 CONNECT。
+[[proxies]]
+name = "web-mux"
+type = "tcpmux"
+multiplexer = "httpconnect"
+customDomains = ["catalog"]
+localIP = "127.0.0.1"
+localPort = 8080
+
+# 以下三种类型需在访问机器上启动对应的 visitor，每组两端填写同一个随机 secretKey。
+[[proxies]]
+name = "private-web"
+type = "stcp"
+secretKey = "替换为两端约定的 STCP 密钥"
+localIP = "127.0.0.1"
+localPort = 8080
+
+[[proxies]]
+name = "private-udp"
+type = "sudp"
+secretKey = "替换为两端约定的 SUDP 密钥"
+localIP = "127.0.0.1"
+localPort = 9000
+
+[[proxies]]
+name = "p2p-web"
+type = "xtcp"
+secretKey = "替换为两端约定的 XTCP 密钥"
+localIP = "127.0.0.1"
+localPort = 8080

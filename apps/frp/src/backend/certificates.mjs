@@ -101,7 +101,7 @@ export async function siteFingerprint({ serverAddr, tlsCertPath, tlsKeyPath }) {
   try {
     cert = new X509Certificate(pem)
     createSecureContext({ cert: pem, key })
-  } catch { throw new Error('HTTPS 证书链或私钥无效，请检查高级设置中的文件是否配套') }
+  } catch { throw new Error('HTTPS 证书链或私钥无效，请检查「使用已有证书」中的文件是否配套') }
   const matches = isIP(serverAddr) ? cert.checkIP(serverAddr) : cert.checkHost(serverAddr, { subject: 'never' })
   if (!matches) throw new Error('HTTPS 证书与填写的服务器地址不匹配')
   const now = Date.now()

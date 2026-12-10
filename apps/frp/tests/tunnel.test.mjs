@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { createWebGateway, normalizeConfig, publicUrl, renderFrpcConfig, validateConfiguration } from '../src/backend/tunnel.mjs'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import os from 'node:os'
+import { createWebGateway, normalizeConfig, publicUrl, renderFrpcConfig, stageMacClientBundle, validateConfiguration } from '../src/backend/tunnel.mjs'
 
 const secrets = { webToken: '123456', frpToken: 'frp-token' }
 const pair = { tlsCertPath: '/tls/cert.pem', tlsKeyPath: '/tls/key.pem' }
@@ -98,4 +101,43 @@ test('preserves Core HTML, security headers and session cookies on the HTTPS rou
   assert.equal(response.headers.get('content-security-policy'), "default-src 'self'")
   assert.equal(response.headers.get('set-cookie'), cookie)
   assert.equal(await (await fetch(localUrl + '/api/auth', { headers: { Cookie: 'moss_web=session' } })).text(), 'moss_web=session')
+})
+
+test('macOS refreshes a legacy or upgraded Web Host bundle while retaining the instance profile', { skip: process.platform !== 'darwin' }, async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'frp-client-test-'))
+  t.after(() => fs.rm(root, { recursive: true, force: true }))
+  const contents = path.join(root, 'Moss.app', 'Contents')
+  const data = path.join(root, 'instance')
+  const webHome = path.join(data, 'web-home')
+  const executable = path.join(contents, 'MacOS', 'Moss')
+  const contentsInUse = path.join(data, 'moss-web-client.app', 'Contents')
+  for (const dir of ['MacOS', 'Resources']) {
+    await fs.mkdir(path.join(contents, dir), { recursive: true })
+    await fs.mkdir(path.join(contentsInUse, dir), { recursive: true })
+  }
+  await fs.mkdir(webHome)
+  await fs.writeFile(path.join(webHome, 'profile'), 'retained')
+  await fs.writeFile(path.join(contentsInUse, 'MacOS', 'Moss'), 'old executable')
+  await fs.writeFile(path.join(contentsInUse, 'Resources', 'package.json'), '{"version":"0.1.44"}')
+  await fs.writeFile(executable, 'executable')
+  const versionFile = path.join(contents, 'Info.plist')
+  const archive = path.join(contents, 'Resources', 'app.asar')
+  const client = { executable, args: [] }
+  for (const [version, build] of [['0.1.44', 'first'], ['0.1.63', 'second'], ['0.1.63', 'same version rebuilt']]) {
+    await fs.writeFile(versionFile, '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>' + version + '</string></dict></plist>')
+    await fs.writeFile(archive, build)
+    const staged = await stageMacClientBundle(client, data)
+    assert.equal(staged.executable, path.join(contentsInUse, 'MacOS', 'Moss'))
+    assert.equal(await fs.readFile(path.join(contentsInUse, 'Resources', 'app.asar'), 'utf8'), build)
+    assert.equal(JSON.parse(await fs.readFile(path.join(contentsInUse, 'Resources', 'package.json'))).version, version)
+  }
+  const marker = path.join(contentsInUse, 'marker')
+  await fs.writeFile(marker, 'same bundle')
+  const shim = path.join(contentsInUse, 'Resources', 'package.json')
+  const metadata = JSON.parse(await fs.readFile(shim, 'utf8'))
+  await fs.writeFile(shim, JSON.stringify({ ...metadata, version: '0.1.63-frp.1' }))
+  await stageMacClientBundle(client, data)
+  assert.equal(await fs.readFile(marker, 'utf8'), 'same bundle')
+  assert.equal(JSON.parse(await fs.readFile(shim, 'utf8')).version, '0.1.63-frp.1')
+  assert.equal(await fs.readFile(path.join(webHome, 'profile'), 'utf8'), 'retained')
 })

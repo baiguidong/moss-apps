@@ -114,23 +114,18 @@ export default function App() {
           <label className="wide"><span>服务器地址（IP 或域名）</span><input value={config.serverAddr} onChange={e => setAddress(e.target.value)} placeholder="203.0.113.10 或 moss.example.com" autoCapitalize="none" spellCheck={false}/></label>
           <label><span>frps 认证密钥</span><input type="password" autoComplete="new-password" value={frpToken} onChange={e => setFrpToken(e.target.value.trim())} placeholder={status?.configuredSecrets.frpToken ? '已保存，留空沿用' : '粘贴服务器安装时输出的长密钥'}/></label>
           <label><span>网页访问码</span><input type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={webToken} onChange={e => setWebToken(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={status?.configuredSecrets.webToken ? '已保存，留空沿用' : '设置用于网页登录的六位数字'}/></label>
-        </div>
-        <p className="certificate-note">{config.tlsCertPath && config.tlsKeyPath ? 'HTTPS 使用已配置的站点证书。' : '本机自动生成 HTTPS 证书。首次访问时，浏览器通常会提示证书不受信任，可在下方公网地址处核对指纹。'}</p>
-        <details><summary>高级设置</summary><div className="form-grid">
           <label><span>frps 服务端口</span><input type="number" min="1" max="65535" value={config.serverPort} onChange={e => set('serverPort', Number(e.target.value))}/></label>
           <label><span>HTTPS 公网端口</span><input type="number" min="1" max="65535" value={config.vhostHTTPSPort} onChange={e => set('vhostHTTPSPort', Number(e.target.value))}/></label>
           <label><span>本地网关端口</span><input type="number" min="1" max="65534" value={config.localPort} onChange={e => set('localPort', Number(e.target.value))}/></label>
-          <label><span>独立 MOSS_HOME</span><input value={config.mossHome} onChange={e => set('mossHome', e.target.value)} placeholder="留空使用 App 私有目录"/></label>
-          <label className="wide"><span>Moss 客户端可执行文件</span><input value={config.clientExecutable} onChange={e => set('clientExecutable', e.target.value)} placeholder={status?.clientExecutableHint || '留空自动查找'}/></label>
-          <label className="wide check-row"><input type="checkbox" checked={config.autoStart} onChange={e => set('autoStart', e.target.checked)}/><span>启动 Moss 时自动连接</span></label>
+          <label className="check-row"><input type="checkbox" checked={config.autoStart} onChange={e => set('autoStart', e.target.checked)}/><span>启动 Moss 时自动连接</span></label>
         </div>
-        <details><summary>使用已有的可信证书</summary>
-          <p>已有公共 CA 为这个 IP 或域名签发的证书时，可填写本机文件路径，让浏览器按其信任库验证。</p>
+        <details><summary>高级配置 · 使用已有证书</summary>
+          <p>默认由本机生成 HTTPS 证书。使用已有证书时，填写覆盖公网地址的证书链及配套私钥在本机的路径。</p>
           <div className="form-grid">
             <label><span>证书链文件</span><input value={config.tlsCertPath} onChange={e => set('tlsCertPath', e.target.value.trim())} placeholder="/绝对路径/fullchain.pem"/></label>
             <label><span>私钥文件</span><input value={config.tlsKeyPath} onChange={e => set('tlsKeyPath', e.target.value.trim())} placeholder="/绝对路径/privkey.pem"/></label>
           </div>
-        </details></details>
+        </details>
         </fieldset>
         <div className="actions">
           <button disabled={!instanceId || !!busy} onClick={() => void save()}><Save size={16}/>保存配置</button>

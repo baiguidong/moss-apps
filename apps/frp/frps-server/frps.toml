@@ -1,2 +1,23 @@
+# frps v0.61.1 · 公网服务器配置。首次安装时由 install.sh 填入随机 token。
 auth.method = "token"
 auth.token = "{{GENERATE_TOKEN}}"
+
+# frpc 连接端口。独立安装默认 7000/TCP。Moss 安装命令会将此项设为客户端选择的端口。
+# 如已有生效的同名配置，请修改原行。
+# bindPort = 7000
+
+# tcp / udp：frpc 用 remotePort 申请公网端口。若要限制可申请的端口，可启用下行。
+# allowPorts = [{ single = 6000 }, { single = 6001 }]
+
+# http / https：按需启用对应入口。HTTP 按 Host、HTTPS 按 TLS SNI 将连接分给各站点。
+# vhostHTTPPort = 80
+# vhostHTTPSPort = 443
+
+# 多站点可选：将 *.sites.example.com 解析到本机后，frpc 可用 subdomain = "app"。
+# subDomainHost = "sites.example.com"
+
+# tcpmux：客户端通过 HTTP CONNECT 指定目标名，多项 TCP 服务可共用此端口。
+# tcpmuxHTTPConnectPort = 1337
+
+# stcp / sudp / xtcp：沿用 bindPort；在内网端和访问端分别运行 frpc。
+# 安装包内的 frpc.example.toml 和 frpc-visitor.example.toml 给出了两端的配置。

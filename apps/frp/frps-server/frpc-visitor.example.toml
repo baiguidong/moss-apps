@@ -1,0 +1,32 @@
+# 访问机器的 frpc.toml。两台 frpc 连接同一台 frps，使用相同的认证 token。
+serverAddr = "203.0.113.10"
+serverPort = 7000
+auth.method = "token"
+auth.token = "替换为安装时生成的 token"
+
+# 选择访问端要启动的 visitor 名称。serverName 对应内网端的代理 name。
+start = ["visit-private-web"]
+
+[[visitors]]
+name = "visit-private-web"
+type = "stcp"
+serverName = "private-web"
+secretKey = "替换为两端约定的 STCP 密钥"
+bindAddr = "127.0.0.1"
+bindPort = 18080
+
+[[visitors]]
+name = "visit-private-udp"
+type = "sudp"
+serverName = "private-udp"
+secretKey = "替换为两端约定的 SUDP 密钥"
+bindAddr = "127.0.0.1"
+bindPort = 19000
+
+[[visitors]]
+name = "visit-p2p-web"
+type = "xtcp"
+serverName = "p2p-web"
+secretKey = "替换为两端约定的 XTCP 密钥"
+bindAddr = "127.0.0.1"
+bindPort = 18081

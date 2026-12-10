@@ -34,7 +34,7 @@ export function normalizeConfig(value = {}) {
 
 export function normalizeHost(value) {
   const host = typeof value === 'string' ? value.trim().toLowerCase().replace(/\.$/, '') : ''
-  const invalid = () => new Error('服务器地址请填写 IP 或域名，端口在高级设置中填写')
+  const invalid = () => new Error('服务器地址请填写 IP 或域名，端口请单独填写')
   if (!host || /[\x00-\x20\x7f/\\?#@%]/.test(host)) throw invalid()
   let name
   try {

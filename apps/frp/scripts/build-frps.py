@@ -32,7 +32,10 @@ with tempfile.TemporaryDirectory(dir=output.parent.parent) as scratch:
                 if hashlib.sha256(binary).hexdigest() != pins["frps"]:
                     raise ValueError(f"SHA-256 mismatch: {name}")
                 add(archive, name, binary, 0o755)
-            for name in ["LICENSE", "frps.toml", "frps.service", "install.sh", "README.md"]:
+            for name in (
+                "LICENSE", "frps.toml", "frps.service", "install.sh", "README.md",
+                "frpc.example.toml", "frpc-visitor.example.toml",
+            ):
                 add(archive, name, (source / name).read_bytes(), 0o755 if name == "install.sh" else 0o644)
     tmp.replace(output)
 print(f"Bundled frps {release['version']} for Linux amd64 and arm64")

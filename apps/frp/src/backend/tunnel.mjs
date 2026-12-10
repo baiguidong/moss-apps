@@ -94,35 +94,45 @@ async function resolveClientLaunch(config) {
     const appPath = trim(config.clientAppPath)
     return { executable: candidate, args: appPath ? [appPath] : [] }
   }
-  throw new Error(`找不到已安装的 Moss 客户端，请填写可执行文件路径（当前查找：${clientExecutableHint(config.clientExecutable)}）`)
+  throw new Error(`找不到已安装的 Moss 客户端，请检查安装位置（${clientExecutableHint(config.clientExecutable)}）`)
 }
 
-async function stageMacClientBundle(client, dataDir) {
+export async function stageMacClientBundle(client, dataDir) {
   if (process.platform !== 'darwin') return client
   const match = client.executable.match(/^(.*\.app)\/Contents\/MacOS\/[^/]+$/)
   if (!match) return client
   const sourceApp = match[1]
-  const sourcePackage = path.join(sourceApp, 'Contents', 'Resources', 'package.json')
-  if (await existingFile(sourcePackage)) return client
+  const resources = path.join('Contents', 'Resources')
+  if (await existingFile(path.join(sourceApp, resources, 'package.json'))) return client
 
   const stagedApp = path.join(dataDir, 'moss-web-client.app')
   const stagedExecutable = path.join(stagedApp, 'Contents', 'MacOS', path.basename(client.executable))
-  const stagedPackage = path.join(stagedApp, 'Contents', 'Resources', 'package.json')
-  if (!(await existingFile(stagedExecutable)) || !(await existingFile(stagedPackage))) {
-    await fs.rm(stagedApp, { recursive: true, force: true })
+  const stagedPackage = path.join(stagedApp, resources, 'package.json')
+  const { stdout } = await execFile('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', path.join(sourceApp, 'Contents', 'Info.plist')])
+  const version = stdout.trim()
+  const archive = await fs.stat(path.join(sourceApp, resources, 'app.asar')).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+    return fs.stat(client.executable)
+  })
+  const installedClient = { path: sourceApp, version, size: archive.size, mtimeMs: archive.mtimeMs }
+  const cached = await fs.readFile(stagedPackage, 'utf8').then(JSON.parse).catch(() => null)
+  // A locally patched Web Host can have its own version. Refresh when the installed desktop changes.
+  const previous = cached?.installedClient
+  if (previous?.version !== version || previous.path !== sourceApp || previous.size !== archive.size ||
+      previous.mtimeMs !== archive.mtimeMs || !(await existingFile(stagedExecutable))) {
+    const temp = await fs.mkdtemp(path.join(dataDir, 'moss-web-stage-'))
+    const nextApp = path.join(temp, 'moss-web-client.app')
     try {
-      await execFile('/bin/cp', ['-cR', sourceApp, stagedApp], { maxBuffer: 1024 * 1024 })
-    } catch {
+      try {
+        await execFile('/bin/cp', ['-cR', sourceApp, nextApp], { maxBuffer: 1024 * 1024 })
+      } catch {
+        await fs.rm(nextApp, { recursive: true, force: true })
+        await execFile('/bin/cp', ['-R', sourceApp, nextApp], { maxBuffer: 1024 * 1024 })
+      }
+      await fs.writeFile(path.join(nextApp, resources, 'package.json'), JSON.stringify({ name: 'moss-desktop', version, installedClient }) + '\n', { mode: 0o644 })
       await fs.rm(stagedApp, { recursive: true, force: true })
-      await execFile('/bin/cp', ['-R', sourceApp, stagedApp], { maxBuffer: 1024 * 1024 })
-    }
-    const infoPath = path.join(sourceApp, 'Contents', 'Info.plist')
-    let version = '0.0.0'
-    try {
-      const info = await fs.readFile(infoPath, 'utf8')
-      version = info.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1] || version
-    } catch {}
-    await fs.writeFile(stagedPackage, JSON.stringify({ name: 'moss-desktop', version }) + '\n', { mode: 0o644 })
+      await fs.rename(nextApp, stagedApp)
+    } finally { await fs.rm(temp, { recursive: true, force: true }) }
   }
   const args = client.args.map(argument => argument.startsWith(sourceApp + '/') ? stagedApp + argument.slice(sourceApp.length) : argument)
   return { executable: stagedExecutable, args }
@@ -314,9 +324,11 @@ export function createTunnelController({ backend }) {
       if (!config.tlsCertPath) Object.assign(config, await prepareSiteCertificate(context.dataDir, config.serverAddr))
       else if (!(await existingFile(config.tlsCertPath)) || !(await existingFile(config.tlsKeyPath))) throw new Error('找不到已配置的 HTTPS 证书或私钥文件')
       const fingerprint = await siteFingerprint(config)
-      const client = await stageMacClientBundle(await resolveClientLaunch(config), context.dataDir)
+      const installed = await resolveClientLaunch(config)
       signal?.throwIfAborted()
       await stop()
+      const client = await stageMacClientBundle(installed, context.dataDir)
+      signal?.throwIfAborted()
       certificateFingerprint = fingerprint
       state = 'starting'; error = ''; logBuffer = []; currentUrl = publicUrl(config); startedAt = new Date().toISOString()
       const webHome = config.mossHome || path.join(context.dataDir, 'web-home')

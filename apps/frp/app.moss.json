@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.frp",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "displayName": "Moss 内网穿透",
   "category": "development",
   "keywords": ["frp", "内网穿透", "公网访问", "Web Host"],
