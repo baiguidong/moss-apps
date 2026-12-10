@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { packageKoffi } from './package-koffi.mjs'
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const backendFile = path.join(appRoot, 'dist', 'backend', 'main.mjs')
@@ -43,13 +44,7 @@ for (const command of [
 const require = createRequire(import.meta.url)
 const sdkPackage = fs.realpathSync(require.resolve('@openim/electron-client-sdk/package.json'))
 const sdkRoot = path.dirname(sdkPackage)
-const sdkRequire = createRequire(sdkPackage)
-const koffiRoot = path.dirname(fs.realpathSync(sdkRequire.resolve('koffi/package.json')))
 const packagedKoffiRoot = path.join(backendRoot, 'node_modules', 'koffi')
-fs.mkdirSync(packagedKoffiRoot, { recursive: true })
-for (const name of ['package.json', 'index.js', 'indirect.js']) {
-  fs.copyFileSync(path.join(koffiRoot, name), path.join(packagedKoffiRoot, name))
-}
 // Source export binds a signed variant to exactly one target platform.
 for (const platform of manifest.platforms || marketplace.platforms) {
   const directories = nativePlatforms[platform]
@@ -61,10 +56,5 @@ for (const platform of manifest.platforms || marketplace.platforms) {
     if (name === '.gitkeep') continue
     fs.copyFileSync(path.join(openIMSource, name), path.join(openIMDestination, name))
   }
-  const koffiDestination = path.join(packagedKoffiRoot, 'build', 'koffi', directories.koffi)
-  fs.mkdirSync(koffiDestination, { recursive: true })
-  fs.copyFileSync(
-    path.join(koffiRoot, 'build', 'koffi', directories.koffi, 'koffi.node'),
-    path.join(koffiDestination, 'koffi.node'),
-  )
+  packageKoffi(packagedKoffiRoot, directories.koffi)
 }
