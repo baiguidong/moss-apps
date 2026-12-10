@@ -1,0 +1,2 @@
+auth.method = "token"
+auth.token = "{{GENERATE_TOKEN}}"

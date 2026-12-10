@@ -355,6 +355,27 @@
         "vite": "7.1.10",
       },
     },
+    "apps/frp": {
+      "name": "@moss/frp-app",
+      "version": "0.1.6",
+      "dependencies": {
+        "@moss/app-sdk": "workspace:*",
+        "@moss/engine-apps": "workspace:*",
+        "lucide-react": "0.564.0",
+        "node-forge": "1.4.4",
+        "react": "19.2.0",
+        "react-dom": "19.2.0",
+      },
+      "devDependencies": {
+        "@types/node": "26.6.2",
+        "@types/react": "19.2.2",
+        "@types/react-dom": "19.2.2",
+        "@vitejs/plugin-react": "5.0.4",
+        "bun-types": "latest",
+        "typescript": "5.9.3",
+        "vite": "7.1.10",
+      },
+    },
     "apps/hyperframes": {
       "name": "@moss/hyperframes-app",
       "version": "0.3.9",
@@ -1384,6 +1405,8 @@
     "@moss/file-cleaner-app": ["@moss/file-cleaner-app@workspace:apps/file-cleaner"],
 
     "@moss/file-management-app": ["@moss/file-management-app@workspace:apps/file-management"],
+
+    "@moss/frp-app": ["@moss/frp-app@workspace:apps/frp"],
 
     "@moss/host-contracts": ["@moss/host-contracts@workspace:vendor/moss-core/packages/host-contracts"],
 
@@ -2968,6 +2991,8 @@
     "node-ensure": ["node-ensure@0.0.0", "https://registry.npmmirror.com/node-ensure/-/node-ensure-0.0.0.tgz", {}, "sha512-DRI60hzo2oKN1ma0ckc6nQWlHU69RH6xN0sjQTjMpChPfTYvKZdcQFfdYK2RWbJcKyUizSIy/l8OTGxMAM1QDw=="],
 
     "node-fetch": ["node-fetch@2.7.0", "https://registry.npmmirror.com/node-fetch/-/node-fetch-2.7.0.tgz", { "dependencies": { "whatwg-url": "^5.0.0" }, "peerDependencies": { "encoding": "^0.1.0" }, "optionalPeers": ["encoding"] }, "sha512-c4FRfUm/dbcWZ7U+1Wq0AwCyFL+3nt2bEw05wfxSz+DWpWsitgmSgYmy2dQdWyKC1694ELPqMs/YzUSNozLt8A=="],
+
+    "node-forge": ["node-forge@1.4.4", "https://registry.npmmirror.com/node-forge/-/node-forge-1.4.4.tgz", {}, "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg=="],
 
     "node-gyp-build-optional-packages": ["node-gyp-build-optional-packages@5.2.2", "https://registry.npmmirror.com/node-gyp-build-optional-packages/-/node-gyp-build-optional-packages-5.2.2.tgz", { "dependencies": { "detect-libc": "^2.0.1" }, "bin": { "node-gyp-build-optional-packages": "bin.js", "node-gyp-build-optional-packages-optional": "optional.js", "node-gyp-build-optional-packages-test": "build-test.js" } }, "sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw=="],
 

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.frp",
+  "version": "0.1.6",
+  "displayName": "Moss 内网穿透",
+  "category": "development",
+  "keywords": ["frp", "内网穿透", "公网访问", "Web Host"],
+  "description": "启动已安装 Moss 客户端的隔离 Web Host，并通过内置 frpc 映射到公网。",
+  "icon": "assets/icon.svg",
+  "hostApi": "^3.23.1",
+  "publisher": { "id": "moss", "name": "Moss" },
+  "toolScope": "global",
+  "navigation": { "location": "more", "viewId": "tunnel" },
+  "ui": {
+    "entry": "dist/ui/index.html",
+    "window": { "width": 960, "height": 760, "resizable": true }
+  },
+  "backend": {
+    "entry": "dist/backend/main.mjs",
+    "runtime": "node",
+    "apiVersion": 1,
+    "lifecycle": "persistent",
+    "actions": [
+      { "name": "status.get", "inputSchema": "schemas/empty.json", "outputSchema": "schemas/result.json", "timeoutMs": 30000 },
+      { "name": "tunnel.start", "inputSchema": "schemas/empty.json", "outputSchema": "schemas/result.json", "timeoutMs": 60000 },
+      { "name": "tunnel.stop", "inputSchema": "schemas/empty.json", "outputSchema": "schemas/result.json", "timeoutMs": 30000 },
+      { "name": "tunnel.restart", "inputSchema": "schemas/empty.json", "outputSchema": "schemas/result.json", "timeoutMs": 60000 },
+      { "name": "logs.get", "inputSchema": "schemas/empty.json", "outputSchema": "schemas/result.json", "timeoutMs": 30000 }
+    ],
+    "configuration": {
+      "schema": "schemas/config.json",
+      "secrets": "schemas/secrets.json"
+    }
+  },
+  "permissions": [],
+  "contributes": {
+    "views": [
+      { "id": "tunnel", "title": "内网穿透", "route": "#/", "icon": "globe", "order": 240 }
+    ]
+  },
+  "overview": {
+    "description": "填写服务器 IP 或域名，通过 HTTPS 访问独立的 Moss Web Host。服务端安装说明可在 App 内查看。"
+  },
+  "platforms": ["darwin-arm64", "darwin-x64", "linux-x64"]
+}

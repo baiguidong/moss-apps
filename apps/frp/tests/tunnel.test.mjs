@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { createWebGateway, normalizeConfig, publicUrl, renderFrpcConfig, validateConfiguration } from '../src/backend/tunnel.mjs'
+
+const secrets = { webToken: '123456', frpToken: 'frp-token' }
+const pair = { tlsCertPath: '/tls/cert.pem', tlsKeyPath: '/tls/key.pem' }
+
+test('uses one HTTPS endpoint for IP and DNS with the same frps setup', () => {
+  assert.equal(normalizeConfig().serverPort, 7072)
+  for (const [input, host] of [['203.0.113.10', '203.0.113.10'], ['Moss.Example.Com', 'moss.example.com'], ['[2001:db8::42]', '[2001:db8::42]']]) {
+    const { config } = validateConfiguration({ serverAddr: input }, secrets)
+    assert.equal(publicUrl(config), `https://${host}:7073`)
+    assert.throws(() => renderFrpcConfig(config, 'token'), /证书尚未就绪/)
+    const toml = renderFrpcConfig({ ...config, ...pair }, 'token')
+    assert.match(toml, /type = "tcp"\nremotePort = 7073/)
+    assert.match(toml, /\[proxies.plugin\]\ntype = "https2http"\nlocalAddr = "127\.0\.0\.1:43128"/)
+    assert.doesNotMatch(toml, /customDomains|localIP|subdomain/)
+    assert.equal(publicUrl({ ...config, vhostHTTPSPort: 443 }), 'https://' + host)
+  }
+})
+
+test('upgrades legacy TCP and HTTP instances to encrypted public entries', () => {
+  for (const proxyType of ['tcp', undefined]) {
+    const {config} = validateConfiguration({ proxyType, serverAddr: 'a.example.com', remotePort: 4040 }, secrets)
+    assert.equal(config.serverPort, 7000)
+    assert.equal(publicUrl(config), 'https://a.example.com:4040')
+    assert.match(renderFrpcConfig({ ...config, ...pair }, 'token'), /type = "https2http"/)
+  }
+  const raw = { proxyType: 'http', serverAddr: 'frp.example.com', subdomain: 'moss', tlsCertPath: '/unused' }
+  const {config} = validateConfiguration(raw, secrets)
+  assert.equal(config.tlsCertPath, '')
+  assert.equal(publicUrl(config), 'https://moss.frp.example.com:7073')
+  assert.match(renderFrpcConfig({ ...config, ...pair }, 'token'), /type = "https"\ncustomDomains = \["moss.frp.example.com"\]/)
+})
+
+test('preserves existing direct TLS instances and separate HTTPS vhost control addresses', () => {
+  const raw = { serverAddr: 'frp.example.com', proxyType: 'https', customDomain: 'Moss.Example.com', ...pair }
+  const {config} = validateConfiguration(raw, secrets)
+  assert.equal(config.serverAddr, 'moss.example.com')
+  assert.equal(config.frpsAddr, 'frp.example.com')
+  assert.deepEqual(normalizeConfig(config), config)
+  assert.equal(publicUrl(config), 'https://moss.example.com')
+  const toml = renderFrpcConfig(config, 'token')
+  assert.match(toml, /serverAddr = "frp.example.com"/)
+  assert.match(toml, /type = "https"\ncustomDomains = \["moss.example.com"\]/)
+  assert.match(toml, /crtPath = "\/tls\/cert.pem"/)
+  const direct = normalizeConfig({ proxyType: 'https-ip', serverAddr: '127.0.0.1', ...pair })
+  assert.equal(direct.forwarding, 'port')
+  assert.equal(direct.tlsKeyPath, '')
+  assert.equal(publicUrl(direct), 'https://127.0.0.1:7073')
+})
+
+test('validates hosts, certificate pairs and ports', () => {
+  for (const invalid of ['https://example.org', 'example.org:443', 'example.org/path', 'bad..test', '[::1]:7073', '127.1']) {
+    assert.throws(() => validateConfiguration({ serverAddr: invalid }, secrets), /服务器地址/)
+  }
+  const config = { serverAddr: 'moss.example.com' }
+  assert.throws(() => validateConfiguration({ ...config, tlsCertPath: '/only/cert.pem' }, secrets), /同时填写/)
+  assert.throws(() => validateConfiguration({ ...config, vhostHTTPSPort: 7072 }, secrets), /分别设置/)
+})
+
+test('rewrites the temporary six digit access code for Moss Web Host', async () => {
+  let received = ''
+  const target = http.createServer((request, response) => {
+    let body = ''
+    request.on('data', chunk => { body += chunk })
+    request.on('end', () => { received = body; response.writeHead(200, { 'Content-Type': 'application/json' }); response.end('{}') })
+  })
+  await new Promise(resolve => target.listen(43591, '127.0.0.1', resolve))
+  const gateway = createWebGateway({ listenPort: 43592, targetPort: 43591, accessCode: '123456', accessCodeExpiresAt: Date.now() + 180000, internalToken: 'internal-token' })
+  await gateway.start()
+  const response = await fetch('http://127.0.0.1:43592/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: '123456' }) })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(received).token, 'internal-token')
+  await gateway.stop()
+  await new Promise(resolve => target.close(resolve))
+})
+
+test('preserves Core HTML, security headers and session cookies on the HTTPS route', async t => {
+  const html = '<html><head></head><body>Moss</body></html>'
+  const cookie = 'moss_web=session; Path=/; HttpOnly; SameSite=Strict; Secure'
+  const target = http.createServer((request, response) => {
+    if (request.url === '/api/auth') return response.end(request.headers.cookie)
+    response.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': cookie, 'Content-Security-Policy': "default-src 'self'" })
+    response.end(html)
+  })
+  await new Promise(resolve => target.listen(0, '127.0.0.1', resolve))
+  const gateway = createWebGateway({ listenPort: 0, targetPort: target.address().port })
+  t.after(async () => {
+    await gateway.stop()
+    await new Promise(resolve => target.close(resolve))
+  })
+  await gateway.start()
+  const localUrl = 'http://127.0.0.1:' + gateway.server.address().port
+  const response = await fetch(localUrl)
+  assert.equal(await response.text(), html)
+  assert.equal(response.headers.get('content-security-policy'), "default-src 'self'")
+  assert.equal(response.headers.get('set-cookie'), cookie)
+  assert.equal(await (await fetch(localUrl + '/api/auth', { headers: { Cookie: 'moss_web=session' } })).text(), 'moss_web=session')
+})

@@ -1,0 +1,35 @@
+{
+  "id": "frpc",
+  "version": "0.61.1",
+  "platform": "darwin-arm64",
+  "url": "https://github.com/fatedier/frp/releases/download/v0.61.1/frp_0.61.1_darwin_arm64.tar.gz",
+  "sha256": "3e65f13a17a284bd6013e6bb6856bc2720074cea6094cc446c1f4c3932154c2d",
+  "archive": "tar.gz",
+  "executable": "frpc",
+  "member": "frp_0.61.1_darwin_arm64/frpc",
+  "binarySha256": "52d258200fdabfdf69cc2217cec651b597d79c3defdb4724caa6544764ce7f31",
+  "targets": {
+    "darwin-x64": {
+      "id": "frpc",
+      "version": "0.61.1",
+      "platform": "darwin-x64",
+      "url": "https://github.com/fatedier/frp/releases/download/v0.61.1/frp_0.61.1_darwin_amd64.tar.gz",
+      "sha256": "403a0ee5e92f083a863d984b7af1e9d70ba2aaa28e87f42f1fe085adf76b8491",
+      "archive": "tar.gz",
+      "executable": "frpc",
+      "member": "frp_0.61.1_darwin_amd64/frpc",
+      "binarySha256": "e4b91421eba6108848ede6ffaf4d64ff1e6dff226a023f9f292829d666f9d916"
+    },
+    "linux-x64": {
+      "id": "frpc",
+      "version": "0.61.1",
+      "platform": "linux-x64",
+      "url": "https://github.com/fatedier/frp/releases/download/v0.61.1/frp_0.61.1_linux_amd64.tar.gz",
+      "sha256": "bff260b68ca7b1461182a46c4f34e9709ba32764eed30a15dd94ac97f50a2c40",
+      "archive": "tar.gz",
+      "executable": "frpc",
+      "member": "frp_0.61.1_linux_amd64/frpc",
+      "binarySha256": "0bb98b7a69ce8ee23bc60fec1664f22040a2d44032296e03c8b6573a5d28dd0b"
+    }
+  }
+}
