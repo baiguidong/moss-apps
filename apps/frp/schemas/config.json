@@ -96,6 +96,20 @@
     "autoStart": {
       "type": "boolean",
       "title": "启动 Moss 时自动穿透"
+    },
+    "accessCodeMaxAttempts": {
+      "type": "integer",
+      "title": "访问码最大重试次数",
+      "description": "单次启动穿透期间，访问码允许失败的次数。",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "accessCodeValidityMinutes": {
+      "type": "integer",
+      "title": "访问码有效期（分钟）",
+      "description": "从每次启动穿透开始计时。已登录的网页会话不受影响。",
+      "minimum": 1,
+      "maximum": 1440
     }
   }
 }

@@ -122,6 +122,8 @@ export default function App() {
         <details><summary>高级配置 · 使用已有证书</summary>
           <p>默认由本机生成 HTTPS 证书。使用已有证书时，填写覆盖公网地址的证书链及配套私钥在本机的路径。</p>
           <div className="form-grid">
+            <label><span>访问码最大重试次数</span><input type="number" min="1" max="100" value={config.accessCodeMaxAttempts} onChange={e => set('accessCodeMaxAttempts', Number(e.target.value))}/><small>默认 5 次。达到次数后需重新启动穿透。</small></label>
+            <label><span>访问码有效期（分钟）</span><input type="number" min="1" max="1440" value={config.accessCodeValidityMinutes} onChange={e => set('accessCodeValidityMinutes', Number(e.target.value))}/><small>默认 5 分钟，从启动穿透开始计时。</small></label>
             <label><span>证书链文件</span><input value={config.tlsCertPath} onChange={e => set('tlsCertPath', e.target.value.trim())} placeholder="/绝对路径/fullchain.pem"/></label>
             <label><span>私钥文件</span><input value={config.tlsKeyPath} onChange={e => set('tlsKeyPath', e.target.value.trim())} placeholder="/绝对路径/privkey.pem"/></label>
           </div>

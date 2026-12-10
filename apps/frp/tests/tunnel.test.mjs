@@ -11,6 +11,8 @@ const pair = { tlsCertPath: '/tls/cert.pem', tlsKeyPath: '/tls/key.pem' }
 
 test('uses one HTTPS endpoint for IP and DNS with the same frps setup', () => {
   assert.equal(normalizeConfig().serverPort, 7072)
+  assert.equal(normalizeConfig().accessCodeMaxAttempts, 5)
+  assert.equal(normalizeConfig().accessCodeValidityMinutes, 5)
   for (const [input, host] of [['203.0.113.10', '203.0.113.10'], ['Moss.Example.Com', 'moss.example.com'], ['[2001:db8::42]', '[2001:db8::42]']]) {
     const { config } = validateConfiguration({ serverAddr: input }, secrets)
     assert.equal(publicUrl(config), `https://${host}:7073`)
@@ -61,6 +63,8 @@ test('validates hosts, certificate pairs and ports', () => {
   const config = { serverAddr: 'moss.example.com' }
   assert.throws(() => validateConfiguration({ ...config, tlsCertPath: '/only/cert.pem' }, secrets), /同时填写/)
   assert.throws(() => validateConfiguration({ ...config, vhostHTTPSPort: 7072 }, secrets), /分别设置/)
+  assert.throws(() => validateConfiguration({ ...config, accessCodeMaxAttempts: 0 }, secrets), /重试次数/)
+  assert.throws(() => validateConfiguration({ ...config, accessCodeValidityMinutes: 1441 }, secrets), /有效期/)
 })
 
 test('rewrites the temporary six digit access code for Moss Web Host', async () => {
@@ -78,6 +82,47 @@ test('rewrites the temporary six digit access code for Moss Web Host', async () 
   assert.equal(JSON.parse(received).token, 'internal-token')
   await gateway.stop()
   await new Promise(resolve => target.close(resolve))
+})
+
+test('limits access-code retries while keeping an existing Web Host session valid after expiry', async t => {
+  let received = ''
+  const target = http.createServer((request, response) => {
+    if (request.url === '/api/login') {
+      let body = ''
+      request.on('data', chunk => { body += chunk })
+      request.on('end', () => {
+        received = body
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': 'moss_web=session; Path=/; HttpOnly' })
+        response.end('{}')
+      })
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' })
+    response.end('{}')
+  })
+  await new Promise(resolve => target.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => target.close(resolve)))
+  const expiresAt = Date.now() + 500
+  const gateway = createWebGateway({ listenPort: 0, targetPort: target.address().port, accessCode: '123456', accessCodeExpiresAt: expiresAt, accessCodeMaxAttempts: 2, internalToken: 'internal-token' })
+  await gateway.start()
+  const origin = `http://127.0.0.1:${gateway.server.address().port}`
+  const login = token => fetch(origin + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })
+  assert.equal((await login('000000')).status, 401)
+  assert.equal((await login('123456')).status, 200)
+  assert.equal(JSON.parse(received).token, 'internal-token')
+  await new Promise(resolve => setTimeout(resolve, 550))
+  assert.equal((await login('123456')).status, 401)
+  assert.equal((await fetch(origin + '/api/auth', { headers: { cookie: 'moss_web=session' } })).status, 200)
+  await gateway.stop()
+
+  const locked = createWebGateway({ listenPort: 0, targetPort: target.address().port, accessCode: '123456', accessCodeExpiresAt: Date.now() + 10_000, accessCodeMaxAttempts: 2, internalToken: 'internal-token' })
+  await locked.start()
+  const lockedOrigin = `http://127.0.0.1:${locked.server.address().port}`
+  const lockedLogin = token => fetch(lockedOrigin + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })
+  assert.equal((await lockedLogin('000000')).status, 401)
+  assert.equal((await lockedLogin('111111')).status, 429)
+  assert.equal((await lockedLogin('123456')).status, 429)
+  await locked.stop()
 })
 
 test('preserves Core HTML, security headers and session cookies on the HTTPS route', async t => {

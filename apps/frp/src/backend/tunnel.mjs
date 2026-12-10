@@ -12,6 +12,7 @@ import { normalizeConfig, normalizeHost } from '../config.mjs'
 export { normalizeConfig, DEFAULT_CONFIG } from '../config.mjs'
 
 const port = value => Number.isInteger(value) && value >= 1 && value <= 65535
+const boundedInteger = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
 const text = (value, max = 4096) => typeof value === 'string' && value.length <= max && !value.includes('\0')
 const trim = value => typeof value === 'string' ? value.trim() : ''
 const execFile = promisify(execFileCallback)
@@ -36,6 +37,8 @@ export function validateConfiguration(configValue, secretsValue = {}) {
     throw new Error('使用已有证书时，请同时填写证书链和私钥的绝对路径')
   }
   if (typeof config.autoStart !== 'boolean') throw new Error('自动启动配置无效')
+  if (!boundedInteger(config.accessCodeMaxAttempts, 1, 100)) throw new Error('访问码最大重试次数必须在 1 到 100 次之间')
+  if (!boundedInteger(config.accessCodeValidityMinutes, 1, 1440)) throw new Error('访问码有效期必须在 1 到 1440 分钟之间')
   const webToken = trim(secrets.webToken)
   if (!/^\d{6}$/.test(webToken) && webToken.length < 24) throw new Error('Moss Web 访问码必须是 6 位数字')
   if (!text(secrets.frpToken) || !trim(secrets.frpToken)) throw new Error('请填写 frps 认证密钥')
@@ -156,7 +159,8 @@ function closeServer(server) {
   return new Promise(resolve => { server.close(() => resolve()); server.closeAllConnections?.() })
 }
 
-export function createWebGateway({ listenPort, targetPort, accessCode, accessCodeExpiresAt, internalToken }) {
+export function createWebGateway({ listenPort, targetPort, accessCode, accessCodeExpiresAt, accessCodeMaxAttempts = 5, internalToken }) {
+  let failedAttempts = 0
   const proxy = (req, res) => {
     const isLogin = req.method === 'POST' && new URL(req.url || '/', 'http://local').pathname === '/api/login'
     const forward = body => {
@@ -179,14 +183,26 @@ export function createWebGateway({ listenPort, targetPort, accessCode, accessCod
     req.on('end', () => {
       try {
         const input = JSON.parse(body || '{}')
-        const expired = accessCodeExpiresAt && Date.now() > accessCodeExpiresAt
+        const expired = accessCodeExpiresAt && Date.now() >= accessCodeExpiresAt
         if (expired) {
           res.writeHead(401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
           res.end(JSON.stringify({ error: '访问码已过期，请在 App 中重新启动穿透。' }))
           return
         }
-        // Core applies its normal login attempt limit to every submitted code.
-        forward(JSON.stringify({ token: input?.token === accessCode ? internalToken : '' }))
+        if (failedAttempts >= accessCodeMaxAttempts) {
+          res.writeHead(429, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          res.end(JSON.stringify({ error: '访问码尝试次数已用尽，请在 App 中重新启动穿透。' }))
+          return
+        }
+        if (input?.token !== accessCode) {
+          failedAttempts += 1
+          const exhausted = failedAttempts >= accessCodeMaxAttempts
+          res.writeHead(exhausted ? 429 : 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          res.end(JSON.stringify({ error: exhausted ? '访问码尝试次数已用尽，请在 App 中重新启动穿透。' : '访问码不正确。' }))
+          return
+        }
+        // The gateway exchanges the shared code for the per-start Web Host token.
+        forward(JSON.stringify({ token: internalToken }))
       } catch { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '登录请求无效。' })) }
     })
   }
@@ -358,7 +374,8 @@ export function createTunnelController({ backend }) {
       try {
         await waitForWeb(web, `http://127.0.0.1:${internalPort}/`, signal)
         signal?.throwIfAborted()
-        gateway = createWebGateway({ listenPort: config.localPort, targetPort: internalPort, accessCode: secrets.webToken, accessCodeExpiresAt, internalToken })
+        accessCodeExpiresAt = Date.now() + config.accessCodeValidityMinutes * 60_000
+        gateway = createWebGateway({ listenPort: config.localPort, targetPort: internalPort, accessCode: secrets.webToken, accessCodeExpiresAt, accessCodeMaxAttempts: config.accessCodeMaxAttempts, internalToken })
         await gateway.start()
         const binary = await ensureBinary(frpcSpec, context.dataDir, signal)
         let proxyReady = false

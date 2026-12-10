@@ -18,6 +18,8 @@ export type TunnelConfig = {
   tlsCertPath: string
   tlsKeyPath: string
   autoStart: boolean
+  accessCodeMaxAttempts: number
+  accessCodeValidityMinutes: number
 }
 export type TunnelStatus = {
   state: 'stopped' | 'starting' | 'running' | 'error'

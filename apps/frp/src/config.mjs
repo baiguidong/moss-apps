@@ -3,6 +3,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   forwarding: 'port', frpsAddr: '',
   tlsCertPath: '', tlsKeyPath: '',
   localPort: 43128, mossHome: '', clientExecutable: '', clientAppPath: '', autoStart: false,
+  accessCodeMaxAttempts: 5, accessCodeValidityMinutes: 5,
 })
 
 export function normalizeConfig(value = {}) {
