@@ -1,0 +1,15 @@
+{
+  "version": "0.61.1",
+  "linux": {
+    "amd64": {
+      "machine": "x86_64",
+      "archive": "bff260b68ca7b1461182a46c4f34e9709ba32764eed30a15dd94ac97f50a2c40",
+      "frps": "62c2177b6add2f48d01f73578fe130ecbfafd0ed6571ddeba8ef917434ecb607"
+    },
+    "arm64": {
+      "machine": "aarch64",
+      "archive": "af6366f2b43920ebfe6235dba6060770399ed1fb18601e5818552bd46a7621f8",
+      "frps": "030bb74aeacf83abd061e99dc100fd670cf03ae6b27a5130dd4b212f124d5328"
+    }
+  }
+}

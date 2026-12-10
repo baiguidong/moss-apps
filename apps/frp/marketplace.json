@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.frp",
+  "summary": "用 frp 将隔离的 Moss Web Host 映射到公网。",
+  "description": "配置公网 frps、认证密钥和映射端口，启动单独的 Moss Web Host 实例并通过内置 frpc 对外提供访问。",
+  "platforms": ["darwin-arm64", "darwin-x64", "linux-x64"],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/frp",
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "license": "Apache-2.0",
+  "featured": false
+}

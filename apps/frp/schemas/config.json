@@ -1,0 +1,101 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "clientExecutable": {
+      "type": "string",
+      "title": "Moss 客户端可执行文件",
+      "description": "已安装 Moss 客户端的可执行文件，留空时自动查找。",
+      "maxLength": 4096
+    },
+    "clientAppPath": {
+      "type": "string",
+      "title": "Moss 客户端 App 路径",
+      "description": "可选的 app.asar 路径，通常留空。",
+      "maxLength": 4096
+    },
+    "mossHome": {
+      "type": "string",
+      "title": "独立 MOSS_HOME",
+      "description": "独立 Web Host 使用的数据目录，留空时使用 App 私有目录。",
+      "maxLength": 4096
+    },
+    "serverAddr": {
+      "type": "string",
+      "title": "服务器地址（IP 或域名）",
+      "description": "运行 frps 的公网服务器域名或 IP，不包含协议和路径。",
+      "maxLength": 2048
+    },
+    "frpsAddr": {
+      "type": "string",
+      "title": "已有部署的 frps 连接地址",
+      "maxLength": 2048
+    },
+    "forwarding": {
+      "type": "string",
+      "title": "frps 转发方式",
+      "enum": ["port", "vhost"]
+    },
+    "serverPort": {
+      "type": "integer",
+      "title": "frps 服务端口",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "localPort": {
+      "type": "integer",
+      "title": "本地 Web 端口",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "remotePort": {
+      "type": "integer",
+      "title": "公网映射端口",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "vhostHTTPSPort": {
+      "type": "integer",
+      "title": "HTTPS 公网端口",
+      "description": "浏览器访问 HTTPS 的公网端口，默认 7073。",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "proxyType": {
+      "type": "string",
+      "title": "旧版映射类型",
+      "description": "用于迁移已保存的旧版配置。公网入口统一使用 HTTPS。",
+      "readOnly": true,
+      "maxLength": 32
+    },
+    "customDomain": {
+      "type": "string",
+      "title": "自定义域名",
+      "description": "域名模式的站点域名。自动生成证书时留空。",
+      "maxLength": 2048
+    },
+    "subdomain": {
+      "type": "string",
+      "title": "frps 子域名",
+      "description": "HTTP 映射时可填写，需要服务端配置 subdomainHost。",
+      "maxLength": 128,
+      "pattern": "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,62}[a-zA-Z0-9])?)?$"
+    },
+    "tlsCertPath": {
+      "type": "string",
+      "title": "HTTPS 证书路径",
+      "description": "使用已有证书时的证书链绝对路径。自动生成证书时留空。",
+      "maxLength": 4096
+    },
+    "tlsKeyPath": {
+      "type": "string",
+      "title": "HTTPS 私钥路径",
+      "description": "使用已有证书时的私钥绝对路径。自动生成证书时留空。",
+      "maxLength": 4096
+    },
+    "autoStart": {
+      "type": "boolean",
+      "title": "启动 Moss 时自动穿透"
+    }
+  }
+}

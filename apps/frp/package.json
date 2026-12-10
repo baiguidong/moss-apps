@@ -1,0 +1,29 @@
+{
+  "name": "@moss/frp-app",
+  "version": "0.1.7",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 scripts/build-frps.py && vite --host 127.0.0.1",
+    "check": "tsc --noEmit && node --check src/backend/tunnel.mjs && node --check src/backend/main.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@moss/app-sdk": "workspace:*",
+    "@moss/engine-apps": "workspace:*",
+    "lucide-react": "0.564.0",
+    "node-forge": "1.4.4",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.2",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "bun-types": "latest",
+    "@vitejs/plugin-react": "5.0.4",
+    "typescript": "5.9.3",
+    "vite": "7.1.10"
+  }
+}
