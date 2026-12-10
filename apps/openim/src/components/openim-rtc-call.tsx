@@ -13,7 +13,8 @@ import {
   useTracks,
   VideoTrack,
 } from "@livekit/components-react";
-import { CbEvents, MessageType, SessionType, type MessageItem, type WSEvent } from "@openim/wasm-client-sdk";
+import type { MessageItem, WSEvent } from "@openim/wasm-client-sdk";
+import { CbEvents, MessageType, SessionType } from "@/lib/openim-enums";
 import { ConnectionState, LocalParticipant, Track } from "livekit-client";
 import { Camera, Loader2, Mic, PhoneOff } from "lucide-react";
 import { Button } from "@/components/ui/button";

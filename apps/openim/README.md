@@ -20,9 +20,9 @@ bun run build --app moss.openim
 bun run package --app moss.openim
 ```
 
-聊天客户端和自动回复仅运行在 Desktop；Moss Desktop 退出后不继续保持 OpenIM 在线。账号供应由 Moss Server integration 处理。单聊支持 AI 策略，群聊保持人工处理。拖拽或粘贴的大文件分块写入 App 私有缓存。App 构建会把 Koffi 和 OpenIM 桌面平台原生库放入 Backend 产物，Host 不携带 OpenIM SDK 运行依赖。
+桌面端和 WebUI 都通过 App Backend 的原生 SDK 收发消息。云端 WebUI 使用门户登录账号获取 IM 会话，需配套支持 IM 的 WebUI Host 和云电脑 Worker。Linux 云电脑使用平台号 7，Mac 和 Windows 桌面端分别使用 4 和 3。单聊支持 AI 策略，群聊保持人工处理。拖拽或粘贴的大文件分块写入 App 私有缓存。App 构建会把 Koffi 和 OpenIM 平台原生库放入 Backend 产物。
 
-OpenIM Server 及其 Moss Server integration 属于服务端基础设施，部署脚本由 `moss/deploy/im` 维护，不包含在 App 的构建或发布包中。本仓库只维护 OpenIM Desktop App。
+OpenIM Server 及其 Moss Server integration 的部署脚本由 `moss/deploy/im` 维护。
 
 ### 固定原生 SDK 与源码重建
 

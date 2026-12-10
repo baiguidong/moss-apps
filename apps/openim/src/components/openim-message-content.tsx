@@ -10,7 +10,8 @@ import {
   MessagesSquare,
   Phone,
 } from "lucide-react";
-import { MessageType, type CardElem, type MessageItem } from "@openim/wasm-client-sdk";
+import type { CardElem, MessageItem } from "@openim/wasm-client-sdk";
+import { MessageType } from "@/lib/openim-enums";
 import { Button } from "@/components/ui/button";
 import { openIMHost } from "@/lib/host";
 import { cn } from "@/lib/utils";

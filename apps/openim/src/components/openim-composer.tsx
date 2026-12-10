@@ -16,7 +16,8 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { SessionType, type ConversationItem, type MessageItem } from "@openim/wasm-client-sdk";
+import type { ConversationItem, MessageItem } from "@openim/wasm-client-sdk";
+import { SessionType } from "@/lib/openim-enums";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

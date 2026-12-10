@@ -30,6 +30,16 @@ import {
   Video,
   X,
 } from "lucide-react";
+import type {
+  CardElem,
+  ConversationItem,
+  GroupMemberItem,
+  MessageItem,
+  ReceiptInfo,
+  RevokedInfo,
+  SelfUserInfo,
+  WSEvent,
+} from "@openim/wasm-client-sdk";
 import {
   CbEvents,
   GroupMemberFilter,
@@ -39,15 +49,7 @@ import {
   MessageType,
   SessionType,
   ViewType,
-  type CardElem,
-  type ConversationItem,
-  type GroupMemberItem,
-  type MessageItem,
-  type ReceiptInfo,
-  type RevokedInfo,
-  type SelfUserInfo,
-  type WSEvent,
-} from "@openim/wasm-client-sdk";
+} from "@/lib/openim-enums";
 import {
   openIMDefaultConversationId,
   openIMDirectConversationId,

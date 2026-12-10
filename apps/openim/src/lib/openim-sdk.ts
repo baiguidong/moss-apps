@@ -1,5 +1,5 @@
 import { getWithRenderProcess } from "@openim/electron-client-sdk/lib/render";
-import { LoginStatus } from "@openim/wasm-client-sdk";
+import { LoginStatus } from "@/lib/openim-enums";
 import { invokeOpenIMSdk, type OpenIMProfile } from "./host";
 
 const { instance, subscribeCallback } = getWithRenderProcess({

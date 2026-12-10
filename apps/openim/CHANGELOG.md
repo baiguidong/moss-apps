@@ -1,3 +1,7 @@
+## 0.2.20
+
+- 修复 WebUI 打开即时消息时，浏览器初始化 OpenIM Worker 导致的白屏。
+
 ## 0.2.19
 
 - Rebuild against Moss Core 0.1.25 and refresh the shared appearance/runtime snapshot.

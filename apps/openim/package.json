@@ -1,12 +1,12 @@
 {
   "name": "@moss/openim-app",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "bun test",
-    "check": "node scripts/sync-native-sdk.mjs --check && tsc --noEmit"
+    "check": "node scripts/sync-native-sdk.mjs --check && node scripts/sync-ui-enums.mjs --check && tsc --noEmit"
   },
   "dependencies": {
     "@livekit/components-react": "2.6.9",
