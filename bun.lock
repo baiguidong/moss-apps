@@ -569,7 +569,7 @@
     },
     "apps/openim": {
       "name": "@moss/openim-app",
-      "version": "0.2.20",
+      "version": "0.2.21-rc.1",
       "dependencies": {
         "@livekit/components-react": "2.6.9",
         "@livekit/components-styles": "1.1.6",
