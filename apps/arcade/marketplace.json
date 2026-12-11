@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.arcade",
+  "summary": "28 款经典小游戏，点击即可在独立窗口离线游玩。",
+  "platforms": ["darwin-arm64", "darwin-x64", "win32-x64", "win32-arm64", "linux-x64", "linux-arm64"],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/arcade",
+  "repository": "https://github.com/baiguidong/moss-apps"
+}

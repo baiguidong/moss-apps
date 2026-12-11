@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小游戏合集</title>
+  <link rel="icon" href="data:,">
+  <style>/* library styles */</style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>游戏库</h1>
+      <span id="count" role="status"></span>
+    </header>
+    <nav id="categories" aria-label="游戏分类"></nav>
+    <div id="status" role="status"></div>
+    <section id="games" aria-label="游戏列表" data-layout-primary></section>
+  </main>
+  <template id="game-card">
+    <article>
+      <div class="identity">
+        <div class="icon" aria-hidden="true"></div>
+        <div><h2></h2><p class="edition"></p></div>
+      </div>
+      <p class="controls"></p>
+      <div class="foot">
+        <span class="license"></span>
+        <a class="play" target="_blank" rel="noopener">
+          <span>打开游戏</span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M5 4h7v7"/></svg>
+        </a>
+      </div>
+    </article>
+  </template>
+  <script>/* library script */</script>
+</body>
+</html>

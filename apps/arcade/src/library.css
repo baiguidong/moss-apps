@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#1c2a39, #e5edf7));
+  --dim: var(--muted-foreground, light-dark(#526479, #9bacc2));
+  --line: var(--border, light-dark(#d5dee7, #29394b));
+  --paper: var(--background, light-dark(#f4f7fa, #0b111b));
+  --surface: var(--card, light-dark(#fff, #131d2b));
+  --action: var(--primary, light-dark(#087875, #67decf));
+  --action-ink: var(--primary-foreground, light-dark(#fff, #082422));
+  font: 14px/1.5 var(--font-sans, Inter, system-ui, sans-serif);
+  color: var(--ink); background: var(--paper);
+}
+[data-theme="dark"] { color-scheme: dark }
+[data-theme="light"] { color-scheme: light }
+* { box-sizing: border-box }
+body { margin: 0 }
+main { padding: clamp(12px, 2.4vw, 28px); }
+header, nav, .identity, .foot, .play { display: flex; align-items: center }
+header { gap: 12px; margin-bottom: 12px }
+h1, h2, p { margin: 0 }
+h1 { font-size: 22px; letter-spacing: -.035em }
+h2 { font-size: 16px }
+#count, .edition, .controls, .license { color: var(--dim) }
+#count, .edition, .license { font-size: 12px }
+nav { flex-wrap: wrap; gap: 6px; margin-bottom: 16px }
+button, a { font: inherit; cursor: pointer }
+button { color: var(--dim); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 14px }
+button[aria-pressed="true"] { color: var(--action); border-color: var(--action); background: color-mix(in srgb, var(--action) 9%, var(--surface)) }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 3px }
+#games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 12px }
+article { min-width: 0; display: flex; flex-direction: column; background: var(--surface); padding: 16px; border: 1px solid var(--line); border-radius: 12px }
+article[hidden] { display: none }
+.identity { gap: 11px }
+.icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--accent-ink); background: color-mix(in srgb, currentColor 10%, var(--surface)); border-radius: 10px }
+.icon svg { width: 25px; height: 25px }
+.edition { margin-top: 1px; overflow-wrap: anywhere }
+.controls { flex: 1; margin: 12px 0 16px; line-height: 1.65; font-size: 13px }
+.foot { justify-content: space-between; flex-wrap: wrap; gap: 6px }
+.license { line-height: 1.25 }
+.play { gap: 4px; text-decoration: none; color: var(--action-ink); background: var(--action); border-radius: 7px; padding: 6px 10px; font-size: 13px; font-weight: 600 }
+.play:hover { filter: brightness(.92) }
+.play svg { width: 14px; height: 14px }
+.play[aria-busy="true"] { opacity: .65; cursor: progress }
+#status:not(:empty) { margin-bottom: 12px; color: var(--ink) }

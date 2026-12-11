@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.arcade",
+  "version": "0.2.0",
+  "displayName": "小游戏合集",
+  "description": "在独立窗口里离线游玩经典街机、益智、棋盘、纸牌与竞速游戏。",
+  "category": "life",
+  "keywords": ["小游戏", "街机", "益智", "离线", "游戏"],
+  "icon": "assets/icon.svg",
+  "hostApi": "^3.21.0",
+  "publisher": { "id": "moss", "name": "Moss" },
+  "ui": { "entry": "dist/ui/index.html", "window": { "width": 1024, "height": 760 } },
+  "navigation": { "location": "more", "viewId": "home" },
+  "contributes": { "views": [{ "id": "home", "title": "游戏库", "route": "#/" }] },
+  "permissions": ["platform:files", "local-files:open"],
+  "host": { "protocols": ["moss.platform/v1", "moss.local-files/v1"] }
+}

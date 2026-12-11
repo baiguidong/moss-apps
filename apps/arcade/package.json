@@ -1,0 +1,14 @@
+{
+  "name": "@moss/arcade-app",
+  "version": "0.2.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check": "node --check src/library.mjs && node --check src/open-game.mjs && node --check scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build": "bun scripts/build.mjs",
+    "test:offline": "bun run build && node tests/offline.browser.mjs"
+  },
+  "dependencies": { "@moss/app-sdk": "workspace:*" },
+  "devDependencies": { "@playwright/test": "1.58.2" }
+}

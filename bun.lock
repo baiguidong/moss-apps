@@ -49,6 +49,16 @@
         "@moss/app-runtime": "workspace:*",
       },
     },
+    "apps/arcade": {
+      "name": "@moss/arcade-app",
+      "version": "0.2.0",
+      "dependencies": {
+        "@moss/app-sdk": "workspace:*",
+      },
+      "devDependencies": {
+        "@playwright/test": "1.58.2",
+      },
+    },
     "apps/audit": {
       "name": "@moss/audit-app",
       "version": "0.1.16",
@@ -1361,6 +1371,8 @@
     "@moss/app-sdk": ["@moss/app-sdk@workspace:vendor/moss-core/packages/app-sdk"],
 
     "@moss/app-settings": ["@moss/app-settings@workspace:packages/app-settings"],
+
+    "@moss/arcade-app": ["@moss/arcade-app@workspace:apps/arcade"],
 
     "@moss/audit-app": ["@moss/audit-app@workspace:apps/audit"],
 

@@ -23,7 +23,7 @@ App 按主要用途分组：
 | 人事与招聘 `hr` | [北森](tool-apps/beisen-cli/README.md)、[Moka](tool-apps/moka/README.md) |
 | 教育与文化 `education` | [粉笔](tool-apps/fenbi-baokao-decision/README.md)、[小鹅通](tool-apps/xiaoe-cloud-cli/README.md) |
 | 法律与风控 `legal` | [企查查](tool-apps/qcc-company/README.md)、[北大法宝](tool-apps/pkulaw/README.md) |
-| 出行与生活 `life` | [携程问道](tool-apps/ctrip-wendao/README.md)、[腾讯地图](tool-apps/tencent-map/README.md)、[UU跑腿](tool-apps/uupt/README.md) |
+| 出行与生活 `life` | [小游戏合集](apps/arcade/README.md)、[携程问道](tool-apps/ctrip-wendao/README.md)、[腾讯地图](tool-apps/tencent-map/README.md)、[UU跑腿](tool-apps/uupt/README.md) |
 | 诊断与安全 `diagnostics` | [调用追踪](apps/trace/README.md)、[审计中心](apps/audit/README.md)、[iOA](tool-apps/ioa/README.md) |
 
 148 个现有条目均有明确用途分类，「其他」仅作未知第三方兜底。完整数量、旧安装包展示兼容与 Host API 要求见 [组织规范](docs/tool-app-organization.md#用途分类)。
