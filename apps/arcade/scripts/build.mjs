@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto'
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = new URL('../', import.meta.url)
 const src = new URL('src/', root)
 const dest = new URL('dist/ui/', root)
 const catalog = JSON.parse(await readFile(new URL('catalog.json', src), 'utf8'))
+const embeddedGame = await readFile(new URL('embedded-game.js', src), 'utf8')
 await mkdir(new URL('games/', dest), { recursive: true })
 for (const game of catalog) {
   const path = 'games/' + game.id + '.html'
-  const file = await readFile(new URL(path, src))
+  const html = await readFile(new URL(path, src), 'utf8')
+  const file = html.replace(/<meta charset="utf-8"\s*\/?>/i, meta => meta + '<script>' + embeddedGame + '</script>')
   game.digest = createHash('sha256').update(file).digest('hex')
-  await cp(new URL(path, src), new URL(path, dest))
+  await writeFile(new URL(path, dest), file)
 }
 const build = await Bun.build({
   entrypoints: [fileURLToPath(new URL('library.mjs', src))],

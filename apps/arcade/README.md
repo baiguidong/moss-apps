@@ -1,20 +1,22 @@
 # 小游戏合集
-Moss 的独立前端 App，入口在「更多 → 小游戏合集」。点击「打开游戏」会在独立窗口启动所选游戏。每款游戏的代码、图片、字体和音效都随 HTML 提供。
+Moss 的独立前端 App，入口在「更多 → 小游戏合集」。手机上点击「打开游戏」直接进入游戏，点击「返回游戏库」回到原分类和位置。桌面端使用独立窗口。每款游戏的代码、图片、字体和音效都随 HTML 提供。
 
 ## 本地使用
 
 - 双击 `src/games/` 中任意 HTML 即可直接玩，也可以单独复制该文件。
-- 在本目录运行 `bun run build` 后，可用浏览器打开 `dist/ui/index.html` 浏览游戏库。浏览器需允许该页面打开新窗口。
+- 在本目录运行 `bun run build` 后，可用浏览器打开 `dist/ui/index.html` 浏览游戏库。桌面浏览器需允许该页面打开新窗口。
 - 在仓库根目录运行 `node scripts/package-app.mjs --app moss.arcade` 可生成 Moss 安装包。
 - 本机安装 Chrome 后，可在本目录运行 `bun run test:offline`。该测试通过游戏库逐款开窗，并检查资源是否全部内嵌。
 
+- 在本目录运行 `bun run test:mobile`，用 Chrome 的触屏模式检查 28 款游戏在 Moss 同类沙盒中的启动、返回、分类和代表性操作。另可运行 `bunx playwright install webkit` 后用 `MOBILE_ENGINE=webkit bun run test:mobile` 复测 WebKit。
+
 ## 实现
 
-游戏目录根据 `src/catalog.json` 生成。普通浏览器直接打开相对路径。Moss 桌面版首次打开游戏时通过 `file.materialize` 将随包 HTML 写入 App 私有目录，再通过 `local-files.preview` 打开独立的沙盒窗口。后续按文件内容摘要复用本地副本。所有游戏逻辑均在前端运行。
+游戏目录根据 `src/catalog.json` 生成。手机按需加载所选游戏，在合集内的独立沙盒 iframe 中运行。触屏方向键、发射键和数独数字键按游戏显示。普通桌面浏览器打开相对路径。Moss 桌面版首次打开游戏时通过 `file.materialize` 将随包 HTML 写入 App 私有目录，再通过 `local-files.preview` 打开独立的沙盒窗口。后续按文件内容摘要复用本地副本。所有游戏逻辑均在前端运行。
 
 ## 游戏来源
 
-单文件 HTML 是本 App 的构建输入。构建时直接复制，不需要访问上游网站。各文件内的 `game-notices` 保留来源、改编说明和许可文本。
+单文件 HTML 是本 App 的构建输入。构建会内嵌手机播放器所需的输入和存储适配代码。各文件内的 `game-notices` 保留来源、改编说明和许可文本。
 
 | 游戏 | 引入版本 | 许可 |
 | --- | --- | --- |

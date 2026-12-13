@@ -1,9 +1,16 @@
 import { createAppClient } from '@moss/app-sdk/ui'
 import { openDesktopGame } from './open-game.mjs'
+import { createMobilePlayer, prefersMobilePlayer, touchHints } from './mobile-player.mjs'
 
 const games = JSON.parse(document.querySelector('#catalog').textContent)
 const categories = ['全部', ...new Set(games.map(game => game.category))]
 const client = window.mossApp ? createAppClient(window.mossApp) : null
+const mobile = prefersMobilePlayer()
+let storage = client?.storage
+if (mobile && !storage) {
+  try { storage = window.localStorage } catch { /* Saves stay in the player for this visit. */ }
+}
+const openMobileGame = mobile ? createMobilePlayer(games, storage) : null
 const list = document.querySelector('#games')
 const nav = document.querySelector('#categories')
 const status = document.querySelector('#status')
@@ -34,17 +41,22 @@ for (const category of categories) {
 for (const game of games) {
   const card = document.querySelector('#game-card').content.firstElementChild.cloneNode(true)
   card.dataset.category = game.category
-  card.style.setProperty('--accent-ink', colors[game.category])
+  card.style.setProperty('--accent-ink', CSS.supports('color', colors[game.category]) ? colors[game.category] : 'var(--action)')
   card.querySelector('.icon').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + game.icon + '</svg>'
   card.querySelector('h2').textContent = game.name
   card.querySelector('.edition').textContent = game.edition
-  card.querySelector('.controls').textContent = game.controls
+  card.querySelector('.controls').textContent = (mobile && touchHints[game.id]) || game.controls
   card.querySelector('.license').textContent = game.license
   const play = card.querySelector('.play')
   play.href = 'games/' + game.id + '.html'
-  play.setAttribute('aria-label', '在独立窗口打开' + game.name)
+  play.setAttribute('aria-label', (mobile ? '打开' : '在独立窗口打开') + game.name)
+  if (mobile) play.removeAttribute('target')
   play.addEventListener('click', async event => {
     event.preventDefault()
+    if (openMobileGame) {
+      openMobileGame(game, play)
+      return
+    }
     if (!client) {
       window.open(play.href, '_blank', 'popup,noopener,width=1024,height=760,resizable=yes,scrollbars=yes')
       return

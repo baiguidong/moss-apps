@@ -24,13 +24,20 @@
   </style>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>
 body{background:#fff;color:#222} #menu p{font-size:0.85em}
+@media (pointer: coarse) {
+  #tetris { --board: min(54vw, (100dvh - 36px) / 2); display:flex; justify-content:center; gap:12px; width:fit-content; margin:6px auto; padding:8px; font-size:15px }
+  #canvas { width:var(--board); height:calc(2 * var(--board)); box-shadow:none }
+  #menu { width:min(27vw,120px); height:auto }
+  #upcoming { width:calc(var(--board) / 2); height:calc(var(--board) / 2) }
+  #stats { display:none }
+}
 </style></head>
 
 <body>
 
   <div id="tetris">
     <div id="menu">
-      <p id="start"><a href="#" onclick="play(); return false">按空格开始</a></p>
+      <p id="start"><a href="#" onclick="play(); return false">开始游戏</a></p>
       <p><canvas id="upcoming"></canvas></p>
       <p>score <span id="score">00000</span></p>
       <p>rows <span id="rows">0</span></p>

@@ -1,14 +1,22 @@
 :root {
   color-scheme: light dark;
-  --ink: var(--foreground, light-dark(#1c2a39, #e5edf7));
-  --dim: var(--muted-foreground, light-dark(#526479, #9bacc2));
-  --line: var(--border, light-dark(#d5dee7, #29394b));
-  --paper: var(--background, light-dark(#f4f7fa, #0b111b));
-  --surface: var(--card, light-dark(#fff, #131d2b));
-  --action: var(--primary, light-dark(#087875, #67decf));
-  --action-ink: var(--primary-foreground, light-dark(#fff, #082422));
+  --ink: var(--foreground, #1c2a39);
+  --dim: var(--muted-foreground, #526479);
+  --line: var(--border, #d5dee7);
+  --paper: var(--background, #f4f7fa);
+  --surface: var(--card, #fff);
+  --action: var(--primary, #087875);
+  --action-ink: var(--primary-foreground, #fff);
   font: 14px/1.5 var(--font-sans, Inter, system-ui, sans-serif);
   color: var(--ink); background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: var(--foreground, #e5edf7); --dim: var(--muted-foreground, #9bacc2);
+    --line: var(--border, #29394b); --paper: var(--background, #0b111b);
+    --surface: var(--card, #131d2b); --action: var(--primary, #67decf);
+    --action-ink: var(--primary-foreground, #082422);
+  }
 }
 [data-theme="dark"] { color-scheme: dark }
 [data-theme="light"] { color-scheme: light }
@@ -42,3 +50,20 @@ article[hidden] { display: none }
 .play svg { width: 14px; height: 14px }
 .play[aria-busy="true"] { opacity: .65; cursor: progress }
 #status:not(:empty) { margin-bottom: 12px; color: var(--ink) }
+
+#player { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--paper); overscroll-behavior: contain }
+#player[hidden], #library[hidden] { display: none }
+#player header { margin: 0; padding: max(4px, env(safe-area-inset-top)) 12px 4px; border-bottom: 1px solid var(--line); background: var(--surface) }
+#back, #retry, #pad button { min-height: 44px; border-radius: 8px; color: var(--ink); touch-action: manipulation }
+#stage { position: relative; flex: 1; min-height: 0 }
+#stage iframe { display: block; width: 100%; height: 100%; border: 0; background: white }
+#load-status { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 20px; background: var(--paper); text-align: center; overflow-wrap: anywhere }
+#load-status:has(#loading[hidden]):has(#retry[hidden]) { display: none }
+#pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 6px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); border-top: 1px solid var(--line); background: var(--surface); user-select: none; -webkit-user-select: none }
+#pad:empty { border: 0; padding: 0 0 env(safe-area-inset-bottom) }
+#pad button { min-width: 44px; flex: 1 1 auto; padding: 4px 7px; touch-action: none }
+#pad button:active { background: var(--action); color: var(--action-ink) }
+@media (pointer: coarse) {
+  nav button, .play { min-height: 44px }
+  .play svg { display: none }
+}

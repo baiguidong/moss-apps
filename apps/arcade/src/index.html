@@ -8,7 +8,7 @@
   <style>/* library styles */</style>
 </head>
 <body>
-  <main>
+  <main id="library">
     <header>
       <h1>游戏库</h1>
       <span id="count" role="status"></span>
@@ -17,6 +17,13 @@
     <div id="status" role="status"></div>
     <section id="games" aria-label="游戏列表" data-layout-primary></section>
   </main>
+  <section id="player" hidden aria-labelledby="playing">
+    <header><button id="back" type="button">‹ 返回游戏库</button><h2 id="playing"></h2></header>
+    <div id="stage">
+      <div id="load-status" role="status"><span id="loading"></span> <button type="button" id="retry" hidden>重试</button></div>
+    </div>
+    <div id="pad" role="group" aria-label="触屏操作"></div>
+  </section>
   <template id="game-card">
     <article>
       <div class="identity">

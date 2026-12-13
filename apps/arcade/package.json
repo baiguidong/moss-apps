@@ -1,12 +1,13 @@
 {
   "name": "@moss/arcade-app",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "private": true,
   "scripts": {
-    "check": "node --check src/library.mjs && node --check src/open-game.mjs && node --check scripts/build.mjs",
+    "check": "node --check src/library.mjs && node --check src/open-game.mjs && node --check src/mobile-player.mjs && node --check src/embedded-game.js && node --check scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "build": "bun scripts/build.mjs",
+    "test:mobile": "bun run build && node tests/mobile.browser.mjs",
     "test:offline": "bun run build && node tests/offline.browser.mjs"
   },
   "dependencies": { "@moss/app-sdk": "workspace:*" },
