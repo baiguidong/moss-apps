@@ -26,7 +26,18 @@ runs:
         INSTALL_OFFICE: ${{ inputs.office }}
         HOMEBREW_NO_AUTO_UPDATE: '1'
       run: |
-        command -v pdfinfo >/dev/null || brew install poppler
+        if ! command -v pdfinfo >/dev/null; then
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            # Homebrew no longer ships Intel bottles for Poppler's build dependencies.
+            curl -fsSL --retry 3 https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-osx-64 -o "$RUNNER_TEMP/micromamba"
+            echo "8421462a1ef1df9f7acd114f9e2a24c1332ce4f4e29f44465b4acb44e2755172  $RUNNER_TEMP/micromamba" | shasum -a 256 -c -
+            chmod +x "$RUNNER_TEMP/micromamba"
+            "$RUNNER_TEMP/micromamba" create -y -p "$RUNNER_TEMP/poppler" -c conda-forge poppler
+            echo "$RUNNER_TEMP/poppler/bin" >> "$GITHUB_PATH"
+          else
+            brew install poppler
+          fi
+        fi
         if [[ "$INSTALL_OFFICE" == true && ! -x /Applications/LibreOffice.app/Contents/MacOS/soffice ]]; then
           # Runner images can cache casks whose stable download has been archived.
           brew update
