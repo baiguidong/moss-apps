@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { PDFDocument } from 'pdf-lib'
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { inspect, validate, execute } from '../src/backend/engine.mjs'
 
 test('merge, select, rotate and split produce real PDFs', async () => {
@@ -26,8 +26,10 @@ test('offline OCR generates a readable text layer and sidecar text', { timeout: 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'moss-ocr-'))
   try {
     const doc = await PDFDocument.create(), page = doc.addPage([600, 300])
+    const font = await fs.readFile(new URL(import.meta.resolve('pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf')))
+    assert.ok(GlobalFonts.register(font, 'OcrFixture'))
     const canvas = createCanvas(1200, 600), drawing = canvas.getContext('2d')
-    drawing.fillStyle = 'white'; drawing.fillRect(0, 0, 1200, 600); drawing.fillStyle = 'black'; drawing.font = '64px Arial'; drawing.fillText('LOCAL DOCUMENT TEST', 90, 240)
+    drawing.fillStyle = 'white'; drawing.fillRect(0, 0, 1200, 600); drawing.fillStyle = 'black'; drawing.font = '64px OcrFixture'; drawing.fillText('LOCAL DOCUMENT TEST', 90, 240)
     const scan = await doc.embedPng(canvas.toBuffer('image/png')); page.drawImage(scan, { x: 0, y: 0, width: 600, height: 300 })
     const source = path.join(dir, 'scan.pdf'); await fs.writeFile(source, await doc.save())
     const file = { id: 'scan', path: source, name: 'scan.pdf', ...(await inspect(source)) }
