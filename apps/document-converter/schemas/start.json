@@ -1,6 +1,11 @@
 {
   "type": "object",
   "properties": {
+    "outputPath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "工作区内的主文件路径或已有目录。默认将成品直接保存到工作区，同名文件自动编号，实际路径见 deliveredFiles。"
+    },
     "mode": {
       "type": "string",
       "enum": [
@@ -20,6 +25,10 @@
       "type": "string",
       "minLength": 1,
       "description": "Markdown 正文"
+    },
+    "includeSource": {
+      "type": "boolean",
+      "description": "创作时一并交付 Markdown 原稿。仅在用户要求原稿时启用。默认关闭。"
     },
     "to": {
       "type": "string",

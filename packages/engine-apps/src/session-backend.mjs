@@ -21,8 +21,7 @@ export function createSessionBackend(factory, { catalog, workbenchActions = [] }
   async function initialize(storage) {
     if (stopping || closed.has(storage.sessionId)) throw new Error('会话已关闭')
     const root = await fs.realpath(storage.directory), workspace = await fs.realpath(storage.workspace)
-    const relative = path.relative(workspace, root)
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('任务目录不在会话工作区中')
+    if (root !== storage.directory || root === workspace) throw new Error('会话存储目录无效')
     return initializeScope({ dataDir: root, workspace, sessionId: storage.sessionId })
   }
   async function initializeWorkbench() {

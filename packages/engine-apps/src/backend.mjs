@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { copyOutput } from './workspace-output.mjs'
 import path from 'node:path'
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
@@ -68,6 +68,7 @@ export function startBackend(engine, worker, { sessionScoped = false, workbenchA
       if (!hostArtifactUrls) await startArtifactServer()
       queue = new WorkerQueue({ store, worker, concurrency: engine.workerConcurrency ?? 1, maxQueued: engine.maxQueuedTasks,
         env: async (task, signal) => ({ ...await engine.workerEnv?.(context, task.input, { backend, signal }),
+          ...(context.sessionId && context.workspace ? { MOSS_TASK_WORKSPACE: context.workspace } : {}),
           ...(context.cacheDir ? { MOSS_ENGINE_CACHE_DIR: context.cacheDir } : {}), ...(context.sessionId ? { MOSS_TASK_SESSION_ID: context.sessionId } : {}) }),
         lease: ctx.protocols.includes('moss.runtime/v1')
           ? (operation, id, signal) => backend.host.request('moss.runtime/v1', `activity.${operation}`, { id }, { signal, timeoutMs: 10_000 }) : null,
@@ -173,18 +174,7 @@ export function startBackend(engine, worker, { sessionScoped = false, workbenchA
     const files = []
     for (const { target } of sources) {
       ctx.signal?.throwIfAborted()
-      const name = path.parse(target)
-      for (let n = 0; n < 1000; n++) {
-        const destination = path.join(paths[0], `${name.name}${n ? ` (${n})` : ''}${name.ext}`)
-        try {
-          await fs.copyFile(target, destination, constants.COPYFILE_EXCL)
-          files.push(destination)
-          break
-        } catch (error) {
-          if (error.code !== 'EEXIST') throw error
-          if (n === 999) throw new Error('目标目录同名文件过多')
-        }
-      }
+      files.push(await copyOutput(target, path.join(paths[0], path.basename(target))))
     }
     return { canceled: false, files }
   }

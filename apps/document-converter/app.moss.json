@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.document",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "displayName": "文档创作",
   "category": "knowledge",
   "keywords": [
@@ -116,7 +116,8 @@
         "timeoutMs": 30000
       }
     ],
-    "storage": "session"
+    "storage": "session",
+    "sessionDirectory": "private"
   },
   "host": {
     "protocols": [

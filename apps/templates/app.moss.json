@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.templates",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "displayName": "模板",
   "category": "knowledge",
   "keywords": [
@@ -103,7 +103,8 @@
         "timeoutMs": 30000
       }
     ],
-    "storage": "session"
+    "storage": "session",
+    "sessionDirectory": "private"
   },
   "host": {
     "protocols": [

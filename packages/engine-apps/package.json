@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./runtime": "./src/runtime.mjs",
+    "./workspace-output": "./src/workspace-output.mjs",
     "./platform": "./src/platform.mjs",
     "./backend": "./src/backend.mjs",
     "./cli": "./src/cli.mjs",

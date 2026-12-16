@@ -177,7 +177,7 @@ async function createPdf(input, outputDir, signal) {
   }
   const output=path.join(outputDir,'文档.pdf'),bytes=await doc.save();await fs.writeFile(output,bytes)
   const render = await renderPdf(bytes,outputDir,signal,()=>{})
-  return { files: [{path:output,kind:'pdf',metadata:{pages:doc.getPageCount(),fields:[]}},...render.files], message:'PDF 已生成并渲染检查' }
+  return { files: [{path:output,kind:'pdf',metadata:{pages:doc.getPageCount(),fields:[]}},...render.files.map(file => ({ ...file, deliverable: false }))], message:'PDF 已生成并渲染检查' }
 }
 async function renderPdf(bytes,outputDir,signal,progress) {
   const { DOMMatrix, ImageData, Path2D, createCanvas } = await import('@napi-rs/canvas');Object.assign(globalThis,{DOMMatrix,ImageData,Path2D})

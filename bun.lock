@@ -274,7 +274,7 @@
     },
     "apps/document-converter": {
       "name": "@moss/document-converter-app",
-      "version": "0.4.5",
+      "version": "0.4.6",
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.29.0",
         "@moss/app-sdk": "workspace:*",
@@ -612,7 +612,7 @@
     },
     "apps/pdf-tools": {
       "name": "@moss/pdf-tools-app",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",
@@ -633,7 +633,7 @@
     },
     "apps/presentations": {
       "name": "@moss/presentations-app",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",
@@ -678,7 +678,7 @@
     },
     "apps/spreadsheets": {
       "name": "@moss/spreadsheets-app",
-      "version": "0.2.19",
+      "version": "0.2.20",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",
@@ -734,7 +734,7 @@
     },
     "apps/templates": {
       "name": "@moss/templates-app",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",
@@ -796,7 +796,7 @@
     },
     "apps/visualize": {
       "name": "@moss/visualize-app",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",

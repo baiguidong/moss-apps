@@ -1,6 +1,11 @@
 {
   "type": "object",
   "properties": {
+    "outputPath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "工作区内的主文件路径或已有目录。默认将成品直接保存到工作区，同名文件自动编号，实际路径见 deliveredFiles。"
+    },
     "fileIds": {
       "type": "array",
       "items": {

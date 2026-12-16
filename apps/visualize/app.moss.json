@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.visualize",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "可视化",
   "category": "data",
   "keywords": [
@@ -118,7 +118,8 @@
         "timeoutMs": 300000
       }
     ],
-    "storage": "session"
+    "storage": "session",
+    "sessionDirectory": "private"
   },
   "host": {
     "protocols": [

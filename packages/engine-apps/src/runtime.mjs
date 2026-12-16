@@ -6,6 +6,7 @@ import { execFile, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { restoreBundledAsset } from './bundled.mjs'
 import { platformAsset } from './platform.mjs'
+import { deliverOutputs } from './workspace-output.mjs'
 
 export async function atomic(file, value) {
   await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
@@ -311,6 +312,11 @@ export async function executeTask(engine, store, task, externalSignal, onProgres
       record: async fields => { Object.assign(task, fields); await store.write(task) },
       progress: async message => { task.message = message; await store.write(task); onProgress?.() } })
     controller.signal.throwIfAborted()
+    if (store.sessionId && process.env.MOSS_TASK_WORKSPACE && (!result.status || result.status === 'succeeded')) {
+      const files = (result.artifacts || []).filter(file => file.deliverable === true)
+      task.deliveredFiles = await deliverOutputs({ workspace: process.env.MOSS_TASK_WORKSPACE, directory, files,
+        outputPath: task.input.outputPath, signal: controller.signal })
+    }
     Object.assign(task, result, { status: result.status || 'succeeded', message: result.message || '处理完成' })
   } catch (error) {
     const canceled = await store.isCanceled(task.id)

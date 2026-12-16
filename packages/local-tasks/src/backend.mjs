@@ -6,6 +6,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { fork } from 'node:child_process'
 import { AppBackendClient } from '@moss/app-sdk'
 import { createSessionBackend } from '@moss/engine-apps/session-backend'
+import { copyOutput, deliverOutputs } from '@moss/engine-apps/workspace-output'
 
 const MAX_FILE = 2 * 1024 ** 3
 const ACTIVITY_RENEW_MS = 30_000
@@ -42,7 +43,8 @@ export async function atomicJson(file, value) {
 }
 
 export class LocalTasks {
-  constructor({ dataDir, sessionId, worker, inspect, validate, onChanged = () => {}, onActivityLog = () => {}, activity = null, artifactUrl = null }) {
+  constructor({ dataDir, sessionId, workspace, worker, inspect, validate, onChanged = () => {}, onActivityLog = () => {}, activity = null, artifactUrl = null }) {
+    this.workspace = sessionId && workspace
     Object.assign(this, { dataDir, sessionId, worker, inspect, validate, onChanged, onActivityLog, activity, artifactUrl })
     this.controller = new AbortController()
     this.state = { version: 1, ...(sessionId ? { sessionId } : {}), files: [], tasks: [] }
@@ -186,6 +188,7 @@ export class LocalTasks {
     if (this.state.tasks.filter(t => ['queued', 'running', 'canceling'].includes(t.status)).length + this.startReservations >= 10) throw new Error('队列已满，请等待当前任务完成')
     const normalized = this.validate(input, this.state.files)
     const { title, ...parameters } = normalized
+    if (this.workspace && input.outputPath) parameters.outputPath = input.outputPath
     const task = { id: randomUUID(), input: parameters, title: title || '处理文件', status: 'queued', progress: 0, message: '等待处理', createdAt: Date.now(), outputs: [] }
     this.startReservations++
     let finishAdmission
@@ -361,6 +364,11 @@ export class LocalTasks {
       outputFiles.push(file)
     }
     if (this.closed || task.status === 'canceling') { task.status = 'canceled'; task.message = '已取消'; return }
+    if (this.workspace) {
+      const files = result.files.filter(file => file.deliverable !== false)
+      task.deliveredFiles = await deliverOutputs({ workspace: this.workspace, directory: outputDir,
+        files, outputPath: task.input.outputPath, signal: this.controller.signal })
+    }
     this.state.files.push(...outputFiles)
     task.outputs.push(...outputFiles.map(file => file.id))
     task.status = 'succeeded'; task.progress = 100; task.message = result.message || '处理完成'
@@ -389,12 +397,7 @@ export class LocalTasks {
     for (const file of files) {
       signal?.throwIfAborted()
       if (this.closed) throw new Error('App 正在关闭')
-      const parsed = path.parse(file.name)
-      for (let n = 0; n < 10000; n++) {
-        const target = path.join(destination, `${parsed.name}${n ? ` (${n})` : ''}${parsed.ext}`)
-        try { await fs.copyFile(await this.filePath(file), target, constants.COPYFILE_EXCL); exported.push(target); break }
-        catch (error) { if (error.code !== 'EEXIST' || n === 9999) throw error }
-      }
+      exported.push(await copyOutput(await this.filePath(file), path.join(destination, file.name)))
     }
     return { canceled: false, files: exported }
   }
@@ -441,7 +444,7 @@ export function openLocalTasks(backend, context, { worker, inspect, validate, di
     return backend.host.request('moss.artifacts/v1', 'url.get', { relativePath: key }).then(result => result.url)
   }
   return new LocalTasks({
-    dataDir: path.join(context.dataDir, directory), sessionId: context.sessionId, worker, inspect, validate,
+    dataDir: path.join(context.dataDir, directory), sessionId: context.sessionId, workspace: context.workspace, worker, inspect, validate,
     onChanged: data => backend.emit(event, data),
     onActivityLog: (level, message, details) => backend.log(level, message, details),
     activity: context.protocols.includes('moss.runtime/v1') ? (operation, id) => backend.host.request('moss.runtime/v1', `activity.${operation}`, { id }, { timeoutMs: 10_000 }) : null,

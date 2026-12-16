@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.spreadsheets",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "displayName": "表格",
   "category": "knowledge",
   "keywords": [
@@ -151,7 +151,8 @@
         "timeoutMs": 300000
       }
     ],
-    "storage": "session"
+    "storage": "session",
+    "sessionDirectory": "private"
   },
   "host": {
     "protocols": [

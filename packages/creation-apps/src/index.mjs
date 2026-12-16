@@ -68,6 +68,7 @@ export function creationEngine(engine, { scheme, title, tools }) {
       if(output.status && output.status!=='succeeded')return output
       const artifacts=output.artifacts||[],name=input.title||output.result?.title||title
       if(!artifacts.length)throw new Error('没有生成作品文件')
+      if (!artifacts.some(file => file.deliverable)) artifacts[0].deliverable = true
       const source=path.join(ctx.directory,'creation-source.json');await fs.writeFile(source,JSON.stringify(input,null,2))
       artifacts.push({name:'创作源文件.json',path:source,kind:'json'})
       const nativeIndex=artifacts.findIndex(a=>officeExtensions.has(path.extname(a.path).toLowerCase()))
@@ -86,7 +87,7 @@ export function creationEngine(engine, { scheme, title, tools }) {
       const display=artifacts[previewIndex].kind==='html'?'```moss-visualization\n'+JSON.stringify({resource_uri:resourceUri,title:name})+'\n```':`[${name.replace(/[\[\]]/g,'')}](${resourceUri})`
       return {...output,artifacts,result:{...output.result,title:name,workId,version,parentId:input.parentId||null,previewIndex,resourceUri,downloads,
         presentation:{items:[{resource_uri:resourceUri,title:name,role:'primary'},
-          ...downloads.flatMap((file,index)=>index!==previewIndex&&(file.kind!=='json'&&!artifacts[index].purpose&&file.kind!=='html')?[{resource_uri:file.resourceUri,title:file.name,role:'supporting'}]:[])],mode:'auto'},displayMarkdown:display}}
+          ...downloads.flatMap((file,index)=>index!==previewIndex&&(artifacts[index].deliverable === true)?[{resource_uri:file.resourceUri,title:file.name,role:'supporting'}]:[])],mode:'auto'},displayMarkdown:display}}
     },
   }
 }

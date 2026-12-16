@@ -73,7 +73,7 @@ const engine = {
       const target = path.join(ctx.directory, 'output'); await fs.mkdir(target)
       const result = await this.execute({ mode: 'merge', paths: [source], from: 'markdown', to: input.to || 'docx',
         options: { ...input.options, standalone: true, metadata: [...(Array.isArray(input.options?.metadata) ? input.options.metadata : input.options?.metadata ? [input.options.metadata] : []), 'title=' + input.title.trim()] } }, { ...ctx, directory: target })
-      result.artifacts.push({ name: '可编辑原稿.md', path: source, kind: 'text' })
+      result.artifacts.push({ name: '可编辑原稿.md', path: source, kind: 'text', deliverable: input.includeSource === true })
       return { ...result, message: '文档已生成，可继续编辑原稿或导出', result: { ...result.result, authored: true, title: input.title.trim() } }
     }
     if(input.mode==='batch' && input.paths?.length>1) {
@@ -101,7 +101,7 @@ const engine = {
     await ctx.progress('正在转换文档'); await ctx.record?.({argv:args})
     const r=await run(binary,args,{cwd:path.dirname(paths[0]),signal:ctx.signal,log:ctx.log})
     if(!(await fs.stat(output)).isFile())throw new Error('引擎未生成文档')
-    const artifacts=[{name:path.basename(output),path:output,kind:to==='pdf'?'pdf':'document'}]
+    const artifacts=[{name:path.basename(output),path:output,kind:to==='pdf'?'pdf':'document',deliverable:true}]
     let previewError=''
     const readFormat={docx:'docx',epub:'epub',epub2:'epub',epub3:'epub',html:'html',html5:'html',html4:'html',gfm:'gfm',commonmark:'commonmark',markdown:'markdown',odt:'odt',rst:'rst',org:'org',rtf:'rtf',typst:'typst'}[to]
     if(readFormat){
@@ -113,7 +113,7 @@ const engine = {
     } else if(!['docx','pptx','odt','epub','epub2','epub3','pdf','chunkedhtml'].includes(to))artifacts[0].kind='text'
     const media=path.join(ctx.directory,'media')
     for(const entry of await fs.readdir(media,{recursive:true,withFileTypes:true}).catch(()=>[])) {
-      if(entry.isFile()) {const file=path.join(entry.parentPath,entry.name);artifacts.push({name:'媒体 / '+path.relative(media,file),path:file,kind:/\.(png|jpe?g|webp|gif)$/i.test(file)?'image':'document'})}
+      if(entry.isFile()) {const file=path.join(entry.parentPath,entry.name);artifacts.push({name:'媒体 / '+path.relative(media,file),path:file,kind:/\.(png|jpe?g|webp|gif)$/i.test(file)?'image':'document',deliverable:input.extractMedia===true})}
     }
     const log=path.join(ctx.directory,'pandoc-log.json');if(await fs.stat(log).catch(()=>null))artifacts.push({name:'转换日志.json',path:log,kind:'json'})
     return {argv:args,artifacts,result:{format:to,size:(await fs.stat(output)).size,previewError},message:'文档已生成',warnings:r.stderr}

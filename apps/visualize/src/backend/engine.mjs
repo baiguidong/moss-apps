@@ -166,7 +166,7 @@ export default {
     for (const [file, content, kind, name] of files) {
       const target = path.join(ctx.directory, file)
       await fs.writeFile(target, content)
-      artifacts.push({ name: name || file, path: target, kind })
+      artifacts.push({ name: name || file, path: target, kind, deliverable: file === 'visualization.html' })
     }
     if (sourceFileName)
       artifacts.push({

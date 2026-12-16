@@ -26,7 +26,7 @@ async function fixture({ pdf = false } = {}) {
   const artifacts = createAppArtifactUrls({ sessionStorage: storage })
   const manifest = { schemaVersion: 2, id: appId, displayName: 'Creation', category: 'knowledge', version: '1.0.0', hostApi: '^3.23.0', permissions: [],
     host: { protocols: ['moss.artifacts/v1', 'moss.runtime/v1', 'moss.session-storage/v1'] },
-    backend: { entry: 'main.mjs', runtime: 'node', apiVersion: 1, lifecycle: 'on-demand', storage: 'session',
+    backend: { entry: 'main.mjs', runtime: 'node', apiVersion: 1, lifecycle: 'on-demand', storage: 'session', sessionDirectory: 'private',
       actions: ['workspace.get', 'tasks.start', 'tasks.get', 'tasks.cancel', 'artifacts.read', 'composer.resolve', 'composer.list', 'session.close'].map(name => ({ name, inputSchema: 'object.json', outputSchema: 'object.json', timeoutMs: 30000 })) },
     contributes: { resourceProviders: [{ id: 'files', title: 'Files', schemes: ['moss-test'], resolveAction: 'composer.resolve', listAction: 'composer.list' }] } }
   await fs.writeFile(path.join(source, 'app.moss.json'), JSON.stringify(manifest))
@@ -44,7 +44,8 @@ export default { id:'test', spec:{version:'1'}, validate(){}, catalog(){return{}
   if(input.wait)await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,input.wait);ctx.signal.addEventListener('abort',()=>{clearTimeout(timer);reject(ctx.signal.reason)},{once:true})});
   let version=1;if(input.parentId){const parent=await new TaskStore(ctx.dataDir).get(input.parentId);version=parent.result.version+1}
   const file=path.join(ctx.directory,'result.html');await fs.writeFile(file,input.text);const uri='moss-test://works/'+path.basename(ctx.directory);
-  return {artifacts:[{name:'result.html',path:file,kind:'html'}],result:{version,resourceUri:uri,displayMarkdown:'[Result]('+uri+')',cacheDir:ctx.cacheDir,sessionId:ctx.sessionId}};
+  const preview=path.join(ctx.directory,'preview.html');await fs.writeFile(preview,input.text);
+  return {artifacts:[{name:'result.html',path:file,kind:'html',deliverable:true},{name:'preview.html',path:preview,kind:'html'}],result:{version,resourceUri:uri,displayMarkdown:'[Result]('+uri+')',cacheDir:ctx.cacheDir,sessionId:ctx.sessionId}};
  }};
 `)
   await fs.writeFile(path.join(source, 'entry.mjs'), `import {startBackend} from ${JSON.stringify(path.join(appsRoot, 'packages/engine-apps/src/backend.mjs'))};import engine from './engine.mjs';import {fileURLToPath} from 'node:url';startBackend(engine,fileURLToPath(new URL('./worker.mjs',import.meta.url)),{sessionScoped:true});`)
@@ -102,7 +103,13 @@ test('new creation tasks, edits, previews and restart use the owning session; de
     const b = await f.invoke('session-b', 'tasks.start', { text: 'B' })
     const first = await f.complete('session-a', a.id), second = await f.complete('session-b', b.id)
     assert.equal(first.sessionId, 'session-a')
-    assert.ok(first.artifacts[0].path.startsWith(f.workspace + path.sep))
+    assert.ok(first.artifacts[0].path.startsWith(path.join(first.result.cacheDir, 'sessions', 'session-a') + path.sep))
+    assert.deepEqual((await fs.readdir(f.workspace)).sort(), ['result (1).html', 'result.html'])
+    assert.equal(first.deliveredFiles.length, 1)
+    assert.equal(path.dirname(first.deliveredFiles[0]), f.workspace)
+    assert.equal(await fs.readFile(second.deliveredFiles[0], 'utf8'), 'B')
+    assert.equal(await fs.readFile(first.deliveredFiles[0], 'utf8'), 'A')
+    assert.equal(await fs.stat(path.join(f.root, 'host', 'apps-data', '.sessions')).catch(() => null), null)
     assert.ok(first.result.cacheDir.startsWith(path.join(f.root, 'host', 'apps-data')))
     assert.equal(await fs.stat(path.join(first.result.cacheDir, 'jobs')).catch(() => null), null)
     assert.match(first.result.resourceUri, /\?session=session-a$/)
@@ -111,11 +118,13 @@ test('new creation tasks, edits, previews and restart use the owning session; de
     assert.equal(resolved.path, first.artifacts[0].path)
     assert.equal((await f.invoke('session-b', 'workspace.get')).tasks.length, 1)
     await assert.rejects(f.invoke('session-b', 'tasks.get', { id: a.id }))
-    const edit = await f.invoke('session-a', 'tasks.start', { text: 'A2', parentId: a.id })
+    const edit = await f.invoke('session-a', 'tasks.start', { text: 'A2', parentId: a.id, outputPath: 'revised.html' })
     assert.equal((await f.complete('session-a', edit.id)).result.version, 2)
     assert.equal(await fs.readFile(first.artifacts[0].path, 'utf8'), 'A')
+    assert.equal(await fs.readFile(path.join(f.workspace, 'revised.html'), 'utf8'), 'A2')
     await f.restart()
     assert.equal((await f.invoke('session-a', 'tasks.get', { id: edit.id })).result.version, 2)
+    assert.equal((await fs.readdir(f.workspace)).length, 3)
     const slowA = await f.invoke('session-a', 'tasks.start', { text: 'late A', wait: 10000 })
     const slowB = await f.invoke('session-b', 'tasks.start', { text: 'late B', wait: 500 })
     await delay(100)
@@ -126,6 +135,7 @@ test('new creation tasks, edits, previews and restart use the owning session; de
     await delay(150)
     assert.equal(await fs.stat(path.dirname(path.dirname(first.artifacts[0].path))).catch(() => null), null)
     assert.equal(await fs.readFile(second.artifacts[0].path, 'utf8'), 'B')
+    assert.equal(await fs.readFile(first.deliveredFiles[0], 'utf8'), 'A')
     await assert.rejects(f.invoke('session-a', 'tasks.get', { id: slowA.id }), /关闭/)
   } finally { await f.close() }
 })
@@ -153,6 +163,7 @@ test('PDF imports, outputs, previews and state use session storage through Local
     await f.complete('session-a', task.id)
     const view = await f.invoke('session-a', 'workspace.get')
     assert.equal(view.files.length, 2)
+    assert.deepEqual(await fs.readdir(f.workspace), ['整理后的文档.pdf'])
     const output = view.files.find(file => file.role === 'output')
     const bytes = await (await fetch(output.url)).arrayBuffer()
     assert.equal((await PDFDocument.load(bytes)).getPage(0).getRotation().angle, 90)
