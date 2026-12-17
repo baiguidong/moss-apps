@@ -6,9 +6,7 @@ declare global { interface Window { mossApp?: AppUiApi } }
 
 export const client = window.mossApp ? createAppClient(window.mossApp) : null
 export type TunnelConfig = {
-  clientExecutable: string
-  clientAppPath: string
-  mossHome: string
+  sharedDesktop: boolean
   serverAddr: string
   serverPort: number
   localPort: number
@@ -32,8 +30,6 @@ export type TunnelStatus = {
   frpcRunning: boolean
   accessCodeExpiresAt: number | null
   configured: boolean
-  clientExecutableHint?: string
-  mossHome?: string
   config: TunnelConfig
   configuredSecrets: { webToken: boolean; frpToken: boolean }
   logs: Array<{ at: string; source: string; message: string }>

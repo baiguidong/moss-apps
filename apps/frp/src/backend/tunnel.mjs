@@ -2,9 +2,7 @@ import fs from 'node:fs/promises'
 import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
-import { execFile as execFileCallback, spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { promisify } from 'node:util'
+import { spawn } from 'node:child_process'
 import { ensureBinary } from '@moss/engine-apps/runtime'
 import frpcSpec from '../../resources/frpc.json' with { type: 'json' }
 import { prepareSiteCertificate, siteFingerprint } from './certificates.mjs'
@@ -15,19 +13,13 @@ const port = value => Number.isInteger(value) && value >= 1 && value <= 65535
 const boundedInteger = (value, min, max) => Number.isInteger(value) && value >= min && value <= max
 const text = (value, max = 4096) => typeof value === 'string' && value.length <= max && !value.includes('\0')
 const trim = value => typeof value === 'string' ? value.trim() : ''
-const execFile = promisify(execFileCallback)
 
 export function validateConfiguration(configValue, secretsValue = {}) {
   const config = normalizeConfig(configValue)
   const secrets = secretsValue && typeof secretsValue === 'object' && !Array.isArray(secretsValue) ? secretsValue : {}
-  if (!text(config.clientExecutable) || !text(config.clientAppPath) || !text(config.mossHome)) throw new Error('Moss 客户端路径配置包含无效字符')
-  if (trim(config.clientExecutable) && !path.isAbsolute(trim(config.clientExecutable))) throw new Error('Moss 客户端可执行文件必须是绝对路径')
-  if (trim(config.clientAppPath) && !path.isAbsolute(trim(config.clientAppPath))) throw new Error('Moss 客户端 App 路径必须是绝对路径')
-  if (trim(config.mossHome) && !path.isAbsolute(trim(config.mossHome))) throw new Error('MOSS_HOME 必须是绝对路径')
   config.serverAddr = normalizeHost(config.serverAddr)
   config.frpsAddr = trim(config.frpsAddr) ? normalizeHost(config.frpsAddr) : ''
   if (!port(config.serverPort) || !port(config.localPort) || !port(config.vhostHTTPSPort)) throw new Error('端口必须在 1 到 65535 之间')
-  if (config.localPort === 65535) throw new Error('本地 Web 端口不能使用 65535')
   if (!['port', 'vhost'].includes(config.forwarding)) throw new Error('请检查 frps 端口配置')
   if (config.forwarding === 'port' && config.vhostHTTPSPort === config.serverPort) throw new Error('frps 服务端口与 HTTPS 公网端口需要分别设置')
   if (!text(config.tlsCertPath) || !text(config.tlsKeyPath)) throw new Error('HTTPS 证书路径包含无效字符')
@@ -42,7 +34,7 @@ export function validateConfiguration(configValue, secretsValue = {}) {
   const webToken = trim(secrets.webToken)
   if (!/^\d{6}$/.test(webToken) && webToken.length < 24) throw new Error('Moss Web 访问码必须是 6 位数字')
   if (!text(secrets.frpToken) || !trim(secrets.frpToken)) throw new Error('请填写 frps 认证密钥')
-  return { config: { ...config, clientExecutable: trim(config.clientExecutable), clientAppPath: trim(config.clientAppPath), mossHome: trim(config.mossHome) }, secrets: { webToken: secrets.webToken, frpToken: secrets.frpToken } }
+  return { config, secrets: { webToken: secrets.webToken, frpToken: secrets.frpToken } }
 }
 
 const tomlString = value => JSON.stringify(String(value))
@@ -73,72 +65,8 @@ export function publicUrl(configValue) {
   return `https://${host}${config.vhostHTTPSPort === 443 ? '' : ':' + config.vhostHTTPSPort}`
 }
 
-function installedClientCandidates() {
-  if (process.platform === 'darwin') return ['/Applications/Moss.app/Contents/MacOS/Moss']
-  if (process.platform === 'win32') return [
-    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Moss', 'Moss.exe'),
-    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Moss', 'Moss.exe'),
-  ]
-  return ['/opt/Moss/moss', '/opt/moss/moss', '/usr/local/bin/moss', '/usr/bin/moss']
-}
-
-export function clientExecutableHint(configured = '') {
-  return trim(configured) || installedClientCandidates()[0] || ''
-}
-
 async function existingFile(file) {
   try { return (await fs.stat(file)).isFile() } catch { return false }
-}
-
-async function resolveClientLaunch(config) {
-  const configured = trim(config.clientExecutable)
-  const candidates = [...new Set([configured, ...installedClientCandidates()].filter(Boolean))]
-  for (const candidate of candidates) if (await existingFile(candidate)) {
-    const appPath = trim(config.clientAppPath)
-    return { executable: candidate, args: appPath ? [appPath] : [] }
-  }
-  throw new Error(`找不到已安装的 Moss 客户端，请检查安装位置（${clientExecutableHint(config.clientExecutable)}）`)
-}
-
-export async function stageMacClientBundle(client, dataDir) {
-  if (process.platform !== 'darwin') return client
-  const match = client.executable.match(/^(.*\.app)\/Contents\/MacOS\/[^/]+$/)
-  if (!match) return client
-  const sourceApp = match[1]
-  const resources = path.join('Contents', 'Resources')
-  if (await existingFile(path.join(sourceApp, resources, 'package.json'))) return client
-
-  const stagedApp = path.join(dataDir, 'moss-web-client.app')
-  const stagedExecutable = path.join(stagedApp, 'Contents', 'MacOS', path.basename(client.executable))
-  const stagedPackage = path.join(stagedApp, resources, 'package.json')
-  const { stdout } = await execFile('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', path.join(sourceApp, 'Contents', 'Info.plist')])
-  const version = stdout.trim()
-  const archive = await fs.stat(path.join(sourceApp, resources, 'app.asar')).catch(error => {
-    if (error.code !== 'ENOENT') throw error
-    return fs.stat(client.executable)
-  })
-  const installedClient = { path: sourceApp, version, size: archive.size, mtimeMs: archive.mtimeMs }
-  const cached = await fs.readFile(stagedPackage, 'utf8').then(JSON.parse).catch(() => null)
-  // A locally patched Web Host can have its own version. Refresh when the installed desktop changes.
-  const previous = cached?.installedClient
-  if (previous?.version !== version || previous.path !== sourceApp || previous.size !== archive.size ||
-      previous.mtimeMs !== archive.mtimeMs || !(await existingFile(stagedExecutable))) {
-    const temp = await fs.mkdtemp(path.join(dataDir, 'moss-web-stage-'))
-    const nextApp = path.join(temp, 'moss-web-client.app')
-    try {
-      try {
-        await execFile('/bin/cp', ['-cR', sourceApp, nextApp], { maxBuffer: 1024 * 1024 })
-      } catch {
-        await fs.rm(nextApp, { recursive: true, force: true })
-        await execFile('/bin/cp', ['-R', sourceApp, nextApp], { maxBuffer: 1024 * 1024 })
-      }
-      await fs.writeFile(path.join(nextApp, resources, 'package.json'), JSON.stringify({ name: 'moss-desktop', version, installedClient }) + '\n', { mode: 0o644 })
-      await fs.rm(stagedApp, { recursive: true, force: true })
-      await fs.rename(nextApp, stagedApp)
-    } finally { await fs.rm(temp, { recursive: true, force: true }) }
-  }
-  const args = client.args.map(argument => argument.startsWith(sourceApp + '/') ? stagedApp + argument.slice(sourceApp.length) : argument)
-  return { executable: stagedExecutable, args }
 }
 
 function appendLines(buffer, chunk) {
@@ -202,11 +130,16 @@ export function createWebGateway({ listenPort, targetPort, accessCode, accessCod
           return
         }
         // The gateway exchanges the shared code for the per-start Web Host token.
-        forward(JSON.stringify({ token: internalToken }))
+        forward(JSON.stringify({ token: internalToken, mobile: input.mobile === true }))
       } catch { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: '登录请求无效。' })) }
     })
   }
+  const sockets = new Set()
   const server = http.createServer(proxy)
+  server.on('connection', socket => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+  })
   server.on('upgrade', (req, clientSocket, head) => {
     const upstream = net.connect(targetPort, '127.0.0.1', () => {
       const headers = Object.entries(req.headers).map(([name, value]) => `${name}: ${Array.isArray(value) ? value.join(', ') : value}`)
@@ -216,8 +149,14 @@ export function createWebGateway({ listenPort, targetPort, accessCode, accessCod
     })
     const fail = () => { clientSocket.destroy(); upstream.destroy() }
     upstream.on('error', fail); clientSocket.on('error', fail)
+    clientSocket.once('close', () => upstream.destroy())
+    upstream.once('close', () => clientSocket.destroy())
   })
-  return { server, start: () => listen(server, listenPort), stop: () => closeServer(server) }
+  return { server, start: () => listen(server, listenPort), stop: () => {
+    const closing = closeServer(server)
+    for (const socket of sockets) socket.destroy()
+    return closing
+  } }
 }
 
 function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)) }
@@ -226,9 +165,10 @@ async function stopChild(child, timeoutMs = 3000) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return
   const closed = new Promise(resolve => child.once('close', resolve))
   child.kill('SIGTERM')
-  await Promise.race([closed, wait(timeoutMs)])
+  const timeout = ms => new Promise(resolve => setTimeout(resolve, ms).unref())
+  await Promise.race([closed, timeout(timeoutMs)])
   if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-  await Promise.race([closed, wait(1000)])
+  await Promise.race([closed, timeout(1000)])
 }
 
 function spawnProcess(command, args, options, source, log) {
@@ -248,28 +188,21 @@ function spawnProcess(command, args, options, source, log) {
   return child
 }
 
-async function waitForWeb(child, url, signal, timeoutMs = 30000) {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    signal?.throwIfAborted()
-    if (child.exitCode !== null || child.signalCode !== null) throw new Error('Moss Web Host 启动失败，请查看日志')
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(1000) })
-      if (response.status > 0) return
-    } catch {}
-    await wait(250)
-  }
-  throw new Error('Moss Web Host 启动超时，请检查已安装客户端路径和独立 MOSS_HOME')
-}
-
-export function createTunnelController({ backend }) {
+export function createTunnelController({ backend, getBinary = ensureBinary, launch = spawnProcess }) {
   let context = null
-  let web = null
+  let webHost = null
   let frpc = null
   let gateway = null
   let accessCodeExpiresAt = null
-  let startPromise = null
-  let stopPromise = null
+  let starting = null
+  let transition = Promise.resolve()
+  let closed = false
+  let automatic
+  function serialize(operation) {
+    const task = transition.then(operation)
+    transition = task.catch(() => {})
+    return task
+  }
   let logBuffer = []
   let state = 'stopped'
   let error = ''
@@ -278,17 +211,25 @@ export function createTunnelController({ backend }) {
   let currentUrl = ''
   let certificateFingerprint = ''
 
+  const requestHost = (method, input = {}, signal) => {
+    if (!context?.host?.request) throw new Error('当前 Moss 不支持动态 Web Host，请更新 Moss 后重试。')
+    return context.host.request('moss.tunnel/v1', method, input, {
+      signal,
+      timeoutMs: method === 'web.start' ? 30_000 : 10_000,
+    })
+  }
+
   const log = (source, message) => {
     let safeMessage = String(message)
     for (const secret of [context?.secrets?.webToken, context?.secrets?.frpToken]) {
       if (secret) safeMessage = safeMessage.split(secret).join('[已隐藏]')
     }
     logBuffer = [...logBuffer, { at: new Date().toISOString(), source, message: safeMessage.slice(0, 4000) }].slice(-200)
-    backend.emit('tunnel.changed', snapshot())
+    if (!closed) backend.emit('tunnel.changed', snapshot())
   }
   const setState = (next, message = '') => {
     state = next; error = message
-    backend.emit('tunnel.changed', snapshot())
+    if (!closed) backend.emit('tunnel.changed', snapshot())
   }
   const snapshot = () => {
     const config = normalizeConfig(context?.config)
@@ -300,118 +241,126 @@ export function createTunnelController({ backend }) {
       publicUrl: state === 'running' ? currentUrl : '',
       certificateFingerprint: state === 'running' ? certificateFingerprint : '',
       localUrl: `http://127.0.0.1:${config.localPort}`,
-      webRunning: Boolean(web && web.exitCode === null && web.signalCode === null),
+      webRunning: webHost?.state === 'running',
       frpcRunning: Boolean(frpc && frpc.exitCode === null && frpc.signalCode === null),
       accessCodeExpiresAt,
       configured: Boolean(trim(config.serverAddr) && secrets.webToken && secrets.frpToken),
-      clientExecutableHint: clientExecutableHint(config.clientExecutable),
-      mossHome: trim(config.mossHome) || (context ? path.join(context.dataDir, 'web-home') : ''),
       config,
       configuredSecrets: { webToken: Boolean(secrets.webToken), frpToken: Boolean(secrets.frpToken) },
       logs: logBuffer.slice(-80),
     }
   }
-  const childEnded = (source, child, code, signal) => {
-    log(source, `进程已退出（${signal || code || '未知'}）`)
-    if (source === 'web' && web === child) web = null
-    if (source === 'frpc' && frpc === child) frpc = null
-    if (state === 'starting' || state === 'running') setState('error', `${source === 'web' ? 'Moss Web Host' : 'frpc'} 已退出`)
-  }
-  const attachExit = (source, child) => child.once('close', (code, signal) => childEnded(source, child, code, signal))
-
-  async function stop() {
-    if (stopPromise) return stopPromise
-    stopPromise = (async () => {
-      await stopChild(frpc); frpc = null
-      await gateway?.stop(); gateway = null
-      await stopChild(web); web = null
-      startedAt = null; currentUrl = ''; certificateFingerprint = ''; accessCodeExpiresAt = null
-      setState('stopped')
-    })().finally(() => { stopPromise = null })
-    return stopPromise
+  async function cleanup() {
+    const child = frpc
+    frpc = null
+    const current = gateway
+    gateway = null
+    const host = webHost
+    webHost = null
+    await Promise.all([
+      stopChild(child), current?.stop(),
+      host && !closed ? requestHost('web.stop', { hostId: host.hostId }) : null,
+    ])
+    if (configPath) await fs.rm(configPath, { force: true })
+    startedAt = null; currentUrl = ''; certificateFingerprint = ''; accessCodeExpiresAt = null
   }
 
-  async function start(signal) {
-    if (state === 'running') return snapshot()
-    if (startPromise) return startPromise
-    startPromise = (async () => {
+  function stop() {
+    clearImmediate(automatic)
+    starting?.abort()
+    return serialize(async () => {
+      try { await cleanup(); setState('stopped') }
+      catch (cause) { setState('error', cause.message); throw cause }
+    })
+  }
+
+  function start(externalSignal) {
+    if (starting) return starting.task
+    const controller = new AbortController()
+    const signal = externalSignal ? AbortSignal.any([controller.signal, externalSignal]) : controller.signal
+    starting = controller
+    const connect = async () => {
+      if (closed) throw new Error('App 已关闭')
+      signal.throwIfAborted()
+      if (state === 'running') return snapshot()
+      await cleanup()
+      setState('starting')
       if (!context) throw new Error('App 尚未初始化')
       const { config, secrets } = validateConfiguration(context.config, context.secrets)
       if (!config.tlsCertPath) Object.assign(config, await prepareSiteCertificate(context.dataDir, config.serverAddr))
       else if (!(await existingFile(config.tlsCertPath)) || !(await existingFile(config.tlsKeyPath))) throw new Error('找不到已配置的 HTTPS 证书或私钥文件')
       const fingerprint = await siteFingerprint(config)
-      const installed = await resolveClientLaunch(config)
-      signal?.throwIfAborted()
-      await stop()
-      const client = await stageMacClientBundle(installed, context.dataDir)
       signal?.throwIfAborted()
       certificateFingerprint = fingerprint
       state = 'starting'; error = ''; logBuffer = []; currentUrl = publicUrl(config); startedAt = new Date().toISOString()
-      const webHome = config.mossHome || path.join(context.dataDir, 'web-home')
       const frpDir = path.join(context.dataDir, 'frp')
-      const internalPort = config.localPort + 1
-      const internalToken = randomBytes(32).toString('base64url')
       accessCodeExpiresAt = null
       await fs.mkdir(frpDir, { recursive: true, mode: 0o700 })
-      await fs.mkdir(webHome, { recursive: true, mode: 0o700 })
       configPath = path.join(frpDir, 'frpc.toml')
       await fs.writeFile(configPath, renderFrpcConfig(config, secrets.frpToken), { mode: 0o600 })
       await fs.chmod(configPath, 0o600)
-      const webEnv = {
-        ...process.env,
-        MOSS_WEB_MODE: '1', MOSS_HOME: webHome, MOSS_WEB_HOST: '127.0.0.1',
-        MOSS_WEB_PORT: String(internalPort), MOSS_WEB_TOKEN: internalToken,
-        MOSS_WEB_TUNNEL_MODE: '1', MOSS_WEB_ORIGIN: currentUrl,
+      const binary = await getBinary(frpcSpec, context.dataDir, signal)
+      signal.throwIfAborted()
+      webHost = await requestHost('web.start', { origin: currentUrl })
+      signal?.throwIfAborted()
+      accessCodeExpiresAt = Date.now() + config.accessCodeValidityMinutes * 60_000
+      gateway = createWebGateway({ listenPort: config.localPort, targetPort: webHost.port, accessCode: secrets.webToken, accessCodeExpiresAt, accessCodeMaxAttempts: config.accessCodeMaxAttempts, internalToken: webHost.token })
+      await gateway.start()
+      let proxyReady = false
+      let proxyError = ''
+      const frpcLog = (source, message) => {
+        log(source, message)
+        if (message.includes('[moss-web] start proxy success')) proxyReady = true
+        if (message.includes('[moss-web] start error:')) proxyError = 'frps 未接受公网映射，请查看 frpc 日志'
       }
-      for (const name of [
-        'MOSS_WEB_AUTH_SERVER', 'MOSS_WEB_OWNER_ID', 'MOSS_WEB_OWNER_ORG_ID',
-        'MOSS_WEB_CONTROL_TOKEN', 'MOSS_WEB_PREVIEW_DOMAIN',
-        'MOSS_ENVIRONMENT_ID', 'MOSS_ENVIRONMENT_GENERATION',
-      ]) delete webEnv[name]
-      log('web', `启动已安装 Moss 客户端：${client.executable}`)
-      web = spawnProcess(client.executable, client.args, { cwd: path.dirname(client.executable), env: webEnv }, 'web', log)
-      attachExit('web', web)
-      try {
-        await waitForWeb(web, `http://127.0.0.1:${internalPort}/`, signal)
+      signal.throwIfAborted()
+      frpc = launch(binary, ['-c', configPath], { cwd: frpDir, env: { ...process.env } }, 'frpc', frpcLog)
+      const child = frpc
+      child.once('close', (code, reason) => {
+        if (frpc !== child) return
+        proxyError = 'frpc 已退出'
+        log('frpc', `进程已退出（${reason || code || '未知'}）`)
+        void serialize(async () => {
+          if (frpc !== child) return
+          await cleanup()
+          setState('error', proxyError)
+        }).catch(cause => setState('error', cause.message))
+      })
+      const deadline = Date.now() + 20000
+      while (!proxyReady) {
         signal?.throwIfAborted()
-        accessCodeExpiresAt = Date.now() + config.accessCodeValidityMinutes * 60_000
-        gateway = createWebGateway({ listenPort: config.localPort, targetPort: internalPort, accessCode: secrets.webToken, accessCodeExpiresAt, accessCodeMaxAttempts: config.accessCodeMaxAttempts, internalToken })
-        await gateway.start()
-        const binary = await ensureBinary(frpcSpec, context.dataDir, signal)
-        let proxyReady = false
-        let proxyError = ''
-        const frpcLog = (source, message) => {
-          log(source, message)
-          if (message.includes('[moss-web] start proxy success')) proxyReady = true
-          if (message.includes('[moss-web] start error:')) proxyError = 'frps 未接受公网映射，请查看 frpc 日志'
-        }
-        frpc = spawnProcess(binary, ['-c', configPath], { cwd: frpDir, env: { ...process.env } }, 'frpc', frpcLog)
-        attachExit('frpc', frpc)
-        const deadline = Date.now() + 20000
-        while (!proxyReady) {
-          signal?.throwIfAborted()
-          if (proxyError) throw new Error(proxyError)
-          if (!frpc || frpc.exitCode !== null || frpc.signalCode !== null) throw new Error('frpc 已退出，请查看日志和公网服务器配置')
-          if (Date.now() >= deadline) throw new Error('等待 frps 确认公网映射超时，请检查服务端口和日志')
-          await wait(100)
-        }
-        setState('running')
-        return snapshot()
-      } catch (cause) {
-        await stop()
-        setState('error', cause instanceof Error ? cause.message : String(cause))
-        throw cause
+        if (proxyError) throw new Error(proxyError)
+        if (!frpc || frpc.exitCode !== null || frpc.signalCode !== null) throw new Error('frpc 已退出，请查看日志和公网服务器配置')
+        if (Date.now() >= deadline) throw new Error('等待 frps 确认公网映射超时，请检查服务端口和日志')
+        await wait(100)
       }
-    })().finally(() => { startPromise = null })
-    return startPromise
+      signal.throwIfAborted()
+      if (proxyError) throw new Error(proxyError)
+      log('web', `已连接当前 Moss Web Host：${webHost.port}`)
+      setState('running')
+      return snapshot()
+    }
+    controller.task = serialize(async () => {
+      try { return await connect() }
+      catch (cause) {
+        try { await cleanup() }
+        finally { setState('error', cause.message || String(cause)) }
+        throw cause
+      } finally { if (starting === controller) starting = null }
+    })
+    return controller.task
   }
 
   return {
     initialize(nextContext) {
       context = nextContext
-      if (normalizeConfig(context.config).autoStart) setImmediate(() => start().catch(cause => { setState('error', cause instanceof Error ? cause.message : String(cause)); log('app', cause instanceof Error ? cause.message : String(cause)) }))
+      context.host?.on?.('moss.tunnel/v1', 'web.changed', next => {
+        if (next.hostId !== webHost?.hostId || next.state !== 'stopping') return
+        void stop().catch(cause => log('web', cause.message))
+      })
+      if (normalizeConfig(context.config).autoStart) automatic = setImmediate(() => start().catch(cause => { setState('error', cause instanceof Error ? cause.message : String(cause)); log('app', cause instanceof Error ? cause.message : String(cause)) }))
     },
-    shutdown: stop,
+    shutdown() { closed = true; return stop() },
     status: snapshot,
     start,
     stop,

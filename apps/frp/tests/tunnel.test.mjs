@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import http from 'node:http'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { createWebGateway, normalizeConfig, publicUrl, renderFrpcConfig, stageMacClientBundle, validateConfiguration } from '../src/backend/tunnel.mjs'
+import { createWebGateway, normalizeConfig, publicUrl, renderFrpcConfig, createTunnelController, validateConfiguration } from '../src/backend/tunnel.mjs'
 
 const secrets = { webToken: '123456', frpToken: 'frp-token' }
 const pair = { tlsCertPath: '/tls/cert.pem', tlsKeyPath: '/tls/key.pem' }
@@ -148,41 +149,56 @@ test('preserves Core HTML, security headers and session cookies on the HTTPS rou
   assert.equal(await (await fetch(localUrl + '/api/auth', { headers: { Cookie: 'moss_web=session' } })).text(), 'moss_web=session')
 })
 
-test('macOS refreshes a legacy or upgraded Web Host bundle while retaining the instance profile', { skip: process.platform !== 'darwin' }, async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'frp-client-test-'))
-  t.after(() => fs.rm(root, { recursive: true, force: true }))
-  const contents = path.join(root, 'Moss.app', 'Contents')
-  const data = path.join(root, 'instance')
-  const webHome = path.join(data, 'web-home')
-  const executable = path.join(contents, 'MacOS', 'Moss')
-  const contentsInUse = path.join(data, 'moss-web-client.app', 'Contents')
-  for (const dir of ['MacOS', 'Resources']) {
-    await fs.mkdir(path.join(contents, dir), { recursive: true })
-    await fs.mkdir(path.join(contentsInUse, dir), { recursive: true })
-  }
-  await fs.mkdir(webHome)
-  await fs.writeFile(path.join(webHome, 'profile'), 'retained')
-  await fs.writeFile(path.join(contentsInUse, 'MacOS', 'Moss'), 'old executable')
-  await fs.writeFile(path.join(contentsInUse, 'Resources', 'package.json'), '{"version":"0.1.44"}')
-  await fs.writeFile(executable, 'executable')
-  const versionFile = path.join(contents, 'Info.plist')
-  const archive = path.join(contents, 'Resources', 'app.asar')
-  const client = { executable, args: [] }
-  for (const [version, build] of [['0.1.44', 'first'], ['0.1.63', 'second'], ['0.1.63', 'same version rebuilt']]) {
-    await fs.writeFile(versionFile, '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>' + version + '</string></dict></plist>')
-    await fs.writeFile(archive, build)
-    const staged = await stageMacClientBundle(client, data)
-    assert.equal(staged.executable, path.join(contentsInUse, 'MacOS', 'Moss'))
-    assert.equal(await fs.readFile(path.join(contentsInUse, 'Resources', 'app.asar'), 'utf8'), build)
-    assert.equal(JSON.parse(await fs.readFile(path.join(contentsInUse, 'Resources', 'package.json'))).version, version)
-  }
-  const marker = path.join(contentsInUse, 'marker')
-  await fs.writeFile(marker, 'same bundle')
-  const shim = path.join(contentsInUse, 'Resources', 'package.json')
-  const metadata = JSON.parse(await fs.readFile(shim, 'utf8'))
-  await fs.writeFile(shim, JSON.stringify({ ...metadata, version: '0.1.63-frp.1' }))
-  await stageMacClientBundle(client, data)
-  assert.equal(await fs.readFile(marker, 'utf8'), 'same bundle')
-  assert.equal(JSON.parse(await fs.readFile(shim, 'utf8')).version, '0.1.63-frp.1')
-  assert.equal(await fs.readFile(path.join(webHome, 'profile'), 'utf8'), 'retained')
+test('legacy profiles never opt in to sharing the desktop automatically', () => {
+  const config = normalizeConfig({ mossHome: '/legacy', clientExecutable: '/unused', autoStart: true })
+  assert.equal(config.autoStart, false)
+  assert.equal('mossHome' in config, false)
+  assert.equal('clientExecutable' in config, false)
+  assert.equal(normalizeConfig({ ...config, autoStart: true }).autoStart, true)
+})
+
+test('only launches frpc and releases the embedded host on restart, crash and stop', async t => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'frp-test-'))
+  const reserve = http.createServer()
+  await new Promise(resolve => reserve.listen(0, '127.0.0.1', resolve))
+  const localPort = reserve.address().port
+  await new Promise(resolve => reserve.close(resolve))
+  const calls = [], children = []
+  const controller = createTunnelController({
+    backend: { emit: (_, payload) => assert.ok(!JSON.stringify(payload).includes('internal-secret')) },
+    getBinary: async () => 'frpc',
+    launch(binary, args, options, source, log) {
+      assert.equal(binary, 'frpc')
+      const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null,
+        kill() { child.exitCode = 1; child.emit('close', 1) } })
+      children.push(child)
+      log(source, '[moss-web] start proxy success')
+      return child
+    },
+  })
+  t.after(async () => { await controller.stop(); await fs.rm(dataDir, { recursive: true, force: true }) })
+  controller.initialize({ dataDir, config: { serverAddr: 'example.test', localPort }, secrets,
+    host: { async request(protocol, method, input) {
+      assert.equal(protocol, 'moss.tunnel/v1')
+      calls.push(method)
+      if (method === 'web.start') {
+        assert.equal(input.origin, 'https://example.test:7073')
+        return { hostId: 'entry', token: 'internal-secret', port: 12345, state: 'running' }
+      }
+      assert.equal(input.hostId, 'entry')
+      return { stopped: true }
+    } } })
+  const [one, two] = await Promise.all([controller.start(), controller.start()])
+  assert.ok(one.webRunning && two.webRunning)
+  assert.equal(children.length, 1)
+  await controller.restart()
+  children[1].kill()
+  for (let n = 0; n < 100 && controller.status().state === 'running'; n++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(controller.status().state, 'error')
+  assert.equal(controller.status().webRunning, false)
+  await controller.start()
+  await controller.stop()
+  assert.deepEqual(calls, Array(3).fill(['web.start', 'web.stop']).flat())
+  assert.equal(controller.status().state, 'stopped')
+  assert.ok(!(await fs.readdir(dataDir)).includes('web-home'))
 })

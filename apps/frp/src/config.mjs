@@ -2,14 +2,16 @@ export const DEFAULT_CONFIG = Object.freeze({
   serverAddr: '', serverPort: 7072, vhostHTTPSPort: 7073,
   forwarding: 'port', frpsAddr: '',
   tlsCertPath: '', tlsKeyPath: '',
-  localPort: 43128, mossHome: '', clientExecutable: '', clientAppPath: '', autoStart: false,
+  localPort: 43128, sharedDesktop: true, autoStart: false,
   accessCodeMaxAttempts: 5, accessCodeValidityMinutes: 5,
 })
 
 export function normalizeConfig(value = {}) {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  const { proxyType, customDomain, subdomain, remotePort, ...settings } = raw
+  const { proxyType, customDomain, subdomain, remotePort, clientExecutable, clientAppPath, mossHome, ...settings } = raw
   const config = { ...DEFAULT_CONFIG, ...settings }
+  if (raw.sharedDesktop !== true) config.autoStart = false
+  config.sharedDesktop = true
   const legacyMode = proxyType ?? (!raw.forwarding && remotePort !== undefined ? 'tcp' : undefined)
   if (legacyMode === 'https' || legacyMode === 'http') {
     // Existing virtual hosts may dial a different address from the public site.

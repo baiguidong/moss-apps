@@ -2,22 +2,23 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "sharedDesktop": { "type": "boolean", "readOnly": true },
     "clientExecutable": {
       "type": "string",
-      "title": "Moss 客户端可执行文件",
-      "description": "已安装 Moss 客户端的可执行文件，留空时自动查找。",
+      "title": "旧版Moss 客户端可执行文件（已停用）",
+      "readOnly": true,
       "maxLength": 4096
     },
     "clientAppPath": {
       "type": "string",
-      "title": "Moss 客户端 App 路径",
-      "description": "可选的 app.asar 路径，通常留空。",
+      "title": "旧版Moss 客户端 App 路径（已停用）",
+      "readOnly": true,
       "maxLength": 4096
     },
     "mossHome": {
       "type": "string",
-      "title": "独立 MOSS_HOME",
-      "description": "独立 Web Host 使用的数据目录，留空时使用 App 私有目录。",
+      "title": "旧版独立 MOSS_HOME（已停用）",
+      "readOnly": true,
       "maxLength": 4096
     },
     "serverAddr": {

@@ -1,7 +1,11 @@
 import { AppBackendClient } from '@moss/app-sdk'
 import { createTunnelController } from './tunnel.mjs'
 
-const backend = new AppBackendClient()
+const backend = new AppBackendClient({
+  onDisconnect: finish => process.once('disconnect', () => {
+    void controller.shutdown().then(finish, finish)
+  }),
+})
 const controller = createTunnelController({
   backend,
 })

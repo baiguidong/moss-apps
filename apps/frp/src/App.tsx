@@ -72,7 +72,7 @@ export default function App() {
       await window.mossApp!.instances.update(instanceId, { config: nextConfig, ...(Object.keys(secrets).length ? { secrets } : {}) })
       setConfig(nextConfig)
       setWebToken(''); setFrpToken(''); setNotice('配置已保存')
-      if (startAfter) { const next = await request<TunnelStatus>('tunnel.start', {}); setStatus(next); setNotice('独立 Moss Web Host 和 frpc 已启动') }
+      if (startAfter) { const next = await request<TunnelStatus>(status?.state === 'running' ? 'tunnel.restart' : 'tunnel.start', {}); setStatus(next); setNotice('当前 Moss 实例已开启穿透') }
       else await load(true)
     } catch (cause) { setError(errorText(cause)) }
     finally { if (mounted.current) setBusy('') }
@@ -109,6 +109,7 @@ export default function App() {
       {(error || status?.error) && <div className="banner error" role="alert"><TriangleAlert size={16}/><span>{error || status?.error}</span></div>}
       {notice && <div className="banner notice" role="status"><CheckCircle2 size={16}/><span>{notice}</span></div>}
       <section className="card guide">
+        <p>远程登录后可操作当前会话、访问本机文件并运行终端命令。请妥善保管访问码。</p>
         <fieldset className="client-fields" aria-label="客户端连接设置" disabled={!instanceId || !!busy}>
         <div className="form-grid">
           <label className="wide"><span>服务器地址（IP 或域名）</span><input value={config.serverAddr} onChange={e => setAddress(e.target.value)} placeholder="203.0.113.10 或 moss.example.com" autoCapitalize="none" spellCheck={false}/></label>
@@ -116,7 +117,7 @@ export default function App() {
           <label><span>网页访问码</span><input type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={webToken} onChange={e => setWebToken(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={status?.configuredSecrets.webToken ? '已保存，留空沿用' : '设置用于网页登录的六位数字'}/></label>
           <label><span>frps 服务端口</span><input type="number" min="1" max="65535" value={config.serverPort} onChange={e => set('serverPort', Number(e.target.value))}/></label>
           <label><span>HTTPS 公网端口</span><input type="number" min="1" max="65535" value={config.vhostHTTPSPort} onChange={e => set('vhostHTTPSPort', Number(e.target.value))}/></label>
-          <label><span>本地网关端口</span><input type="number" min="1" max="65534" value={config.localPort} onChange={e => set('localPort', Number(e.target.value))}/></label>
+          <label><span>本地网关端口</span><input type="number" min="1" max="65535" value={config.localPort} onChange={e => set('localPort', Number(e.target.value))}/></label>
           <label className="check-row"><input type="checkbox" checked={config.autoStart} onChange={e => set('autoStart', e.target.checked)}/><span>启动 Moss 时自动连接</span></label>
         </div>
         <details><summary>高级配置 · 使用已有证书</summary>
