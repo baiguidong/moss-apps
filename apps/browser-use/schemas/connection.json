@@ -1,7 +1,7 @@
 {
   "type": "object",
   "title": "浏览器连接设置",
-  "description": "保存后，下次使用时生效。",
+  "description": "验证通过后可切换浏览器。",
   "propertyNames": {
     "enum": [
       "mode",
@@ -24,8 +24,13 @@
       "title": "浏览器模式",
       "oneOf": [
         {
+          "const": "embedded",
+          "title": "Moss 内置浏览器",
+          "description": "无需下载或安装扩展"
+        },
+        {
           "const": "managed",
-          "title": "Moss 专用浏览器（推荐）",
+          "title": "独立浏览器",
           "description": "首次使用时准备专用浏览器，打开后保留登录状态。"
         },
         {

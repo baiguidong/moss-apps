@@ -8,7 +8,7 @@ export const DEFAULT_CONFIG: McpConfig = {
   args: ['playwright-cdp/cli.cjs', '--moss-managed-browser', '--output-dir', '~/.moss/artifacts/playwright'],
 }
 export const optionNames = ['--cdp-endpoint', '--executable-path', '--user-data-dir', '--profile-dir-name', '--output-dir'] as const
-export type BrowserFields = Record<typeof optionNames[number], string> & { mode: 'managed' | 'extension' | 'cdp'; extensionToken: string; extra: string }
+export type BrowserFields = Record<typeof optionNames[number], string> & { mode: 'embedded' | 'managed' | 'extension' | 'cdp'; extensionToken: string; extra: string }
 
 export function browserArgs(config: McpConfig): string[] {
   const args = config.args || []
@@ -19,7 +19,7 @@ export function browserFields(config: McpConfig): BrowserFields {
   const fields: BrowserFields = { mode: 'extension', extensionToken: '', '--cdp-endpoint': '', '--executable-path': '', '--user-data-dir': '', '--profile-dir-name': '', '--output-dir': '', extra: '' }
   const extra: string[] = [], args = browserArgs(config)
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--extension' || args[i] === '--moss-managed-browser') continue
+    if (['--extension', '--moss-managed-browser', '--moss-embedded'].includes(args[i])) continue
     const name = optionNames.find(name => args[i] === name || args[i].startsWith(`${name}=`))
     if (!name) { extra.push(args[i]); continue }
     fields[name] = args[i] === name ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : '') : args[i].slice(name.length + 1)
@@ -27,6 +27,7 @@ export function browserFields(config: McpConfig): BrowserFields {
   if (!fields['--cdp-endpoint']) fields['--cdp-endpoint'] = config.env?.PLAYWRIGHT_MCP_CDP_ENDPOINT || ''
   if (fields['--cdp-endpoint'] || Object.hasOwn(config.env || {}, 'PLAYWRIGHT_MCP_CDP_ENDPOINT')) fields.mode = 'cdp'
   if (args.includes('--moss-managed-browser')) fields.mode = 'managed'
+  if (args.includes('--moss-embedded')) fields.mode = 'embedded'
   fields.extra = extra.join('\n')
   return fields
 }
@@ -42,6 +43,8 @@ export function configFromFields(config: McpConfig, fields: BrowserFields, exclu
     if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol)) throw new Error('CDP 地址需要使用 http、https、ws 或 wss。')
   }
   const extra = fields.extra.split('\n').map(value => value.trim()).filter(Boolean)
+  if (extra.some(value => /^--(?:moss-embedded|endpoint|cdp-headers?)(=|$)/.test(value))) throw new Error('请使用连接设置选择浏览器。')
+  if (fields.mode === 'embedded' && extra.length) throw new Error('内置浏览器不支持自定义启动参数。')
   if (extra.some(value => [...optionNames, '--extension', '--moss-managed-browser', '--isolated', '--config'].some(name => value === name || value.startsWith(`${name}=`)))) throw new Error('请在上方对应字段中选择连接方式、浏览器路径和地址。')
   const env: Record<string, string> = { ...config.env, MOSS_BROWSER_CONNECTION_MODE: fields.mode }
   if (fields.extensionToken.trim()) env.PLAYWRIGHT_MCP_EXTENSION_TOKEN = fields.extensionToken.trim()
@@ -51,8 +54,9 @@ export function configFromFields(config: McpConfig, fields: BrowserFields, exclu
   delete env.PLAYWRIGHT_MCP_ISOLATED
   delete env.PLAYWRIGHT_MCP_ENDPOINT
   return { ...config, type: 'stdio', env, args: ['playwright-cdp/cli.cjs',
-    ...(fields.mode === 'extension' ? ['--extension'] : fields.mode === 'managed' ? ['--moss-managed-browser'] : []),
+    ...(fields.mode === 'embedded' ? ['--moss-embedded'] : fields.mode === 'extension' ? ['--extension'] : fields.mode === 'managed' ? ['--moss-managed-browser'] : []),
     ...optionNames.flatMap(name => name === '--cdp-endpoint' && fields.mode === 'extension' ? []
+      : fields.mode === 'embedded' && name !== '--output-dir' ? []
       : fields.mode === 'managed' && !['--cdp-endpoint', '--output-dir'].includes(name) ? []
       : fields[name].trim() ? [name, fields[name].trim()] : []), ...extra],
     disabledTools: excluded.split('\n').map(value => value.trim()).filter(Boolean) }
@@ -60,6 +64,7 @@ export function configFromFields(config: McpConfig, fields: BrowserFields, exclu
 
 export function connectionTarget(config: McpConfig) {
   const fields = browserFields(config)
+  if (fields.mode === 'embedded') return 'Moss 内置浏览器'
   if (fields.mode === 'managed') return 'Moss 专用 · 保留登录状态'
   if (fields.mode === 'extension') return '系统 Chrome · 已有用户配置'
   const raw = fields['--cdp-endpoint'] || config.env?.PLAYWRIGHT_MCP_CDP_ENDPOINT || ''

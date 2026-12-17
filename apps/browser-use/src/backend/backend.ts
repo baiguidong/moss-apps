@@ -13,6 +13,8 @@ export function createBrowserBackend(options: ConstructorParameters<typeof AppBa
   let preparation: Preparation = { state: 'configuring' }
   let inspection: { controller: AbortController; promise: Promise<void> } | undefined
   let mutation = Promise.resolve()
+  let download: AbortController | undefined
+  let stage = '', received = 0, error = ''
   const read = (method: Method, input: Record<string, unknown> = {}, signal?: AbortSignal, timeoutMs = 60_000) =>
     createMcpClient(backend.host).request(method, input as McpHostInputMap[typeof method], { signal, timeoutMs })
   const setPreparation = (next: Preparation) => {
@@ -79,6 +81,7 @@ export function createBrowserBackend(options: ConstructorParameters<typeof AppBa
     },
     onShutdown: async (context: unknown) => {
       closing = true
+      download?.abort()
       inspection?.controller.abort()
       if (typeof options.onShutdown === 'function') await options.onShutdown(context)
     },
@@ -117,6 +120,34 @@ export function createBrowserBackend(options: ConstructorParameters<typeof AppBa
       configuredFields: Object.hasOwn(server.config.env || {}, 'PLAYWRIGHT_MCP_EXTENSION_TOKEN') ? ['extensionToken'] : [] }
   }
   backend.registerAction('settings.read', readSettings)
+  backend.registerAction('browser.prepare', async raw => {
+    const { action } = raw as { action: string }
+    const runtime = loadRuntime('../playwright-cdp/managed.cjs')
+    const { chrome } = loadRuntime('../playwright-cdp/chrome-archive.cjs')
+    if (action === 'cancel') download?.abort()
+    if (action === 'start' && !download) {
+      const controller = download = new AbortController()
+      received = 0; stage = '正在准备'; error = ''
+      void runtime.prepareManagedBrowser({ signal: controller.signal, progress: (bytes: number, label?: string) => {
+        received = bytes
+        if (label) stage = label
+      } }).catch((cause: Error) => { error = controller.signal.aborted ? '已取消下载' : cause.message })
+        .finally(() => { download = undefined; stage = '' })
+    }
+    const installed = Boolean(await runtime.installedExecutable())
+    return { values: { installed, stage, received, error, total: chrome?.size || 0 } }
+  })
+  backend.registerAction('browser.candidate', async raw => {
+    await ensureRegistered()
+    const server = (await read('servers.list')).servers.find(server => server.name === PLAYWRIGHT_CDP)!
+    const values = raw as Record<string, string>
+    const fields: BrowserFields = { mode: values.mode as BrowserFields['mode'], '--output-dir': values.outputDirectory || '',
+      '--cdp-endpoint': (values.mode === 'managed' ? values.managedEndpoint : values.mode === 'cdp' ? values.cdpEndpoint : '') || '',
+      '--executable-path': values.executablePath || '', '--user-data-dir': values.userDataDirectory || '', '--profile-dir-name': values.profileDirectory || '',
+      extensionToken: values.extensionToken || '', extra: values.extraArguments || '' }
+    const config = useBundledPlaywright(configFromFields(server.config, fields, server.config.disabledTools?.join('\n') || ''))
+    return { values: { config, updatedAt: server.updatedAt } }
+  })
   backend.registerAction('settings.save', async (raw, context) => {
     const values = raw as Record<string, string>
     const pending = mutation.then(async () => {

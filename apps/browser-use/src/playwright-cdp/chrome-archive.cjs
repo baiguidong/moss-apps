@@ -19,19 +19,22 @@ async function verifyArchive(file, signal) {
   if (hash.digest('hex') !== chrome.sha256) throw new Error('专用浏览器安装文件校验失败。')
 }
 
-async function stageArchive(source, destination, signal) {
+async function stageArchive(source, destination, signal, progress) {
   let size = 0
   const limit = new Transform({ transform(chunk, _encoding, callback) {
     size += chunk.length
+    progress?.(size)
     callback(size > chrome.size ? new Error('专用浏览器安装文件超出预期大小。') : null, chunk)
   } })
   await pipeline(source, limit, createWriteStream(destination, { flags: 'wx', mode: 0o600 }), { signal })
+  progress?.(chrome.size, '正在校验')
   await verifyArchive(destination, signal)
 }
 
-async function downloadArchive(destination, signal) {
+async function downloadArchive(destination, signal, progress) {
   let failure
   for (const base of lock.sources) {
+    progress?.(0, base === lock.sources[0] ? '正在下载' : '正在从镜像下载')
     signal?.throwIfAborted()
     const timeout = AbortSignal.timeout(240_000)
     const attempt = signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -41,10 +44,11 @@ async function downloadArchive(destination, signal) {
         await response.body?.cancel()
         throw new Error(`HTTP ${response.status}`)
       }
-      await stageArchive(response.body, destination, attempt)
+      await stageArchive(response.body, destination, attempt, progress)
       return
     } catch (error) {
       failure = error
+      if (error.code === 'ENOSPC') throw new Error('磁盘空间不足，请清理后重试。')
       await fs.rm(destination, { force: true })
     }
   }
@@ -52,7 +56,7 @@ async function downloadArchive(destination, signal) {
   throw new Error('无法下载专用浏览器。请检查网络后重试，或安装对应平台的离线包。', { cause: failure })
 }
 
-async function stageChromeArchive(destination, signal) {
+async function stageChromeArchive(destination, signal, progress) {
   const manifest = require('../../app.moss.json')
   const appRoot = path.resolve(__dirname, '../..')
   // The Host keeps offline resources beside the immutable App versions.
@@ -74,7 +78,8 @@ async function stageChromeArchive(destination, signal) {
       const parts = Readable.from((async function* () {
         for (const file of marker.resources) yield* createReadStream(path.join(root, file), { signal })
       })())
-      await stageArchive(parts, destination, signal)
+      progress?.(0, '正在读取离线包')
+      await stageArchive(parts, destination, signal, progress)
       return
     } catch (error) {
       signal?.throwIfAborted()
@@ -83,7 +88,7 @@ async function stageChromeArchive(destination, signal) {
     }
   }
   if (invalidKit) throw new Error('离线包内的专用浏览器校验失败，请重新安装离线包。', { cause: invalidKit })
-  await downloadArchive(destination, signal)
+  await downloadArchive(destination, signal, progress)
 }
 
 async function extractChrome(destination, archive, signal) {

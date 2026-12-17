@@ -34,7 +34,7 @@ async function installedExecutable() {
   } catch { return null }
 }
 
-async function prepareManagedBrowser({ signal } = {}) {
+async function prepareManagedBrowser({ signal, progress } = {}) {
   if (!chrome) throw new Error(`当前平台 ${platform} 不支持专用浏览器。`)
   signal?.throwIfAborted()
   const executable = await installedExecutable()
@@ -50,7 +50,8 @@ async function prepareManagedBrowser({ signal } = {}) {
     try {
       const archive = path.join(temporary, 'chrome.zip')
       const extracted = path.join(temporary, 'browser')
-      await stageChromeArchive(archive, signal)
+      await stageChromeArchive(archive, signal, progress)
+      progress?.(chrome.size, '正在解压')
       await fs.mkdir(extracted)
       await extractChrome(extracted, archive, signal)
       await fs.access(path.join(extracted, chrome.executable), constants.X_OK)

@@ -2,14 +2,17 @@
 
 由 Moss Core 统一展示的网页操控 App，不包含独立前端。启用后注册 Playwright MCP，只有实际调用网页自动化工具时才打开浏览器，在对话中完成导航、读取、截图和表单任务。需要提供 `moss.mcp/v1` 的 Moss Desktop（Host API ^3.21.0），无需安装 MCP 管理 App。
 
-## 两种使用方式
+## 浏览器连接
+
+0.1.12 需搭配实现浏览器连接验证的新版 Core 使用。在「插件 → 网页操控 → 切换浏览器」选择目标，验证通过后再确认切换。验证只操作临时网页，检查输入、点击、快照和截图。令牌与路径可在高级设置中调整。升级保留原有模式。
 
 | 模式 | 使用方式 |
 | --- | --- |
-| Moss 专用浏览器（默认） | 首次实际操作网页时打开 Chrome for Testing。无需扩展，固定保留网站登录状态，并发或重复连接复用同一个实例。浏览器具有独立应用身份，不占用日常 Chrome 的应用实例。 |
+| Moss 内置浏览器（新版桌面首次安装默认） | 使用独立的 Electron 窗口，无需下载内核。每个会话独立保存登录数据。首次实际使用时自动验证。 |
+| 独立浏览器 | 点击「下载并验证」准备 Chrome for Testing。无需扩展，固定保留网站登录状态，并发或重复连接复用同一个实例。 |
 | 日常 Chrome | 安装 [Playwright 官方扩展](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)，允许连接后使用原来的标签页、书签、扩展和登录状态。可在高级设置保存扩展令牌，以免重复确认。 |
 
-连接设置中可随时切换模式。高级场景也可以只连接已有 CDP 服务；CDP 不可用时不会以系统 Chrome 回退启动。日常 Chrome 模式不会通过调试参数重启浏览器或复制用户目录。
+无法访问商店时，在日常 Chrome 设置中选择「下载离线扩展」，参阅[安装教程](src/playwright-cdp/extension/安装说明.txt)。Chrome 策略可能限制本地安装。高级设置也支持已有 CDP 服务，验证要求目标能访问本机测试页。下文的专用浏览器指独立 Chrome for Testing。
 
 自定义 Chrome 可执行文件时，必须同时填写已存在且已安装 Playwright 扩展的用户目录。App 校验并固定选中的现有配置，不创建空白系统 Chrome 目录。
 
@@ -34,7 +37,7 @@ bun install
 bun run --cwd apps/browser-use check
 bun run --cwd apps/browser-use test
 node scripts/package-app.mjs --app moss.browser-use
-python3 apps/browser-use/scripts/package-offline.py artifacts/moss.browser-use/0.1.11/moss.browser-use-0.1.11-darwin-arm64.zip
+python3 apps/browser-use/scripts/package-offline.py artifacts/moss.browser-use/0.1.12/moss.browser-use-0.1.12-darwin-arm64.zip
 node apps/browser-use/scripts/verify-host.mjs
 node apps/browser-use/scripts/verify-browser-startup.mjs
 node apps/browser-use/scripts/verify-managed-browser.mjs

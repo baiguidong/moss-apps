@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.browser-use",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "platforms": [
     "darwin-arm64",
     "darwin-x64",
@@ -17,7 +17,7 @@
     "Playwright",
     "网页操控"
   ],
-  "description": "操作网页时打开保留登录状态的专用浏览器，或连接日常 Chrome 操作网页。",
+  "description": "使用 Moss 内置浏览器、日常 Chrome 或独立浏览器操作网页。",
   "icon": "assets/icon.svg",
   "hostApi": "^3.21.0",
   "publisher": {
@@ -30,6 +30,16 @@
     "apiVersion": 1,
     "lifecycle": "persistent",
     "actions": [
+      {
+        "name": "browser.candidate",
+        "inputSchema": "schemas/connection.json",
+        "outputSchema": "schemas/settings-result.json"
+      },
+      {
+        "name": "browser.prepare",
+        "inputSchema": "schemas/prepare.json",
+        "outputSchema": "schemas/settings-result.json"
+      },
       {
         "name": "servers.list",
         "inputSchema": "schemas/servers.list.input.json",
@@ -94,7 +104,7 @@
     "location": "none"
   },
   "overview": {
-    "description": "通过专用浏览器、日常 Chrome 扩展或已有 CDP 服务操作网页。专用浏览器保留登录状态，在操作网页时打开。可读取页面、填写表单、点击操作和截图。",
+    "description": "通过 Playwright 操作网页，读取页面、填写表单、点击和截图。可在浏览器连接设置中验证并切换浏览器。",
     "examples": [
       "打开网站，帮我查找需要的信息",
       "读取当前页面，整理成摘要",

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -15,14 +15,8 @@ const core = process.env.MOSS_CORE_ROOT || resolve(repo, '../moss')
 const { Client } = await import(pathToFileURL(join(core, 'node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js')))
 const { StdioClientTransport } = await import(pathToFileURL(join(core, 'node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js')))
 const manifest = JSON.parse(await readFile(join(app, 'app.moss.json'), 'utf8'))
-const packageRoot = join(repo, 'artifacts/moss.browser-use', manifest.version, 'package')
+const packageRoot = join(repo, 'artifacts/moss.browser-use', manifest.version, 'package-' + process.platform + '-' + process.arch)
 const extensionId = 'mmlmfjhmonkocbjadbfplnigmagldckm'
-let extension = process.env.PLAYWRIGHT_TEST_EXTENSION_DIR
-if (!extension) {
-  const directory = join(homedir(), 'Library/Application Support/Google/Chrome/Default/Extensions', extensionId)
-  const versions = (await readdir(directory)).sort()
-  extension = join(directory, versions.at(-1))
-}
 const require = createRequire(import.meta.url)
 const executable = await require(join(packageRoot, 'dist/playwright-cdp/managed.cjs')).installedExecutable()
 assert.ok(executable)
@@ -30,13 +24,18 @@ const temporary = await realpath(await mkdtemp(join(tmpdir(), 'moss-extension-fi
 const profile = join(temporary, 'profile'), token = randomUUID(), fixture = await startMcpFixture(), clients = []
 let context
 try {
+  const extension = process.env.PLAYWRIGHT_TEST_EXTENSION_DIR || join(temporary, 'extension')
+  if (!process.env.PLAYWRIGHT_TEST_EXTENSION_DIR) {
+    const { utils } = require(join(packageRoot, 'dist/playwright-cdp/node_modules/playwright-core/lib/coreBundle.js'))
+    await utils.extractZip(join(packageRoot, 'dist/playwright-cdp/extension/playwright-extension.zip'), { dir: extension })
+  }
   const launch = () => chromium.launchPersistentContext(profile, { executablePath: executable, headless: false,
     // Match a normally opened browser. This Chrome build does not forward the
     // connect URL to an existing instance started with --enable-automation.
     ignoreDefaultArgs: ['--disable-extensions', '--enable-automation'], args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] })
   context = await launch()
   const setup = await context.newPage()
-  await setup.goto(`chrome-extension://${extensionId}/status.html`)
+  await setup.goto(`chrome-extension://${extensionId}/manage.html`)
   await setup.evaluate(value => localStorage.setItem('auth-token', value), token)
   // Flush the first-run unpacked extension's Preferences, then use an existing
   // profile as a customer would. No synthetic extension installation records.
@@ -44,6 +43,12 @@ try {
   context = await launch()
   await context.addCookies([{ name: 'existing_extension_login', value: 'logged-in', url: fixture.url }])
   const existing = await context.newPage(); await existing.goto(`${fixture.url}/browser`)
+  const { probeBrowser } = await import(pathToFileURL(join(core, 'ui/src/apps/browser-probe.mjs')))
+  await probeBrowser({ command: process.execPath,
+    args: [join(packageRoot, 'dist/playwright-cdp/cli.cjs'), '--extension', '--executable-path', executable, '--user-data-dir', profile, '--profile-dir-name', 'Default'],
+    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: token } }, AbortSignal.timeout(30000),
+    bytes => bytes.readUInt32BE(0) === 0x89504e47, console.log)
+  assert.equal(existing.url(), `${fixture.url}/browser`)
   async function connect() {
     const client = new Client({ name: 'extension-fixture', version: manifest.version })
     const transport = new StdioClientTransport({ command: process.execPath,

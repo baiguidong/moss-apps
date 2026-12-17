@@ -1,0 +1,14 @@
+Playwright Extension 0.7.0
+
+在线安装
+在日常使用的 Chrome 中打开 https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm 并添加扩展。
+
+离线安装
+1. 在 Chrome 中打开 chrome://extensions/
+2. 开启右上角的「开发者模式」。
+3. 将 playwright-extension.crx 拖到该页面。
+4. 如果弹出安装确认，核对扩展名称后点击「添加扩展程序」。
+5. 返回网页操控，点击「验证连接」，在 Chrome 中允许连接。验证通过后点击「切换到日常 Chrome」。
+
+若 Chrome 不支持拖入安装，且组织允许加载本地扩展，可将备用 ZIP 解压至固定目录，点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。请保留该目录。
+若组织禁止安装，请联系管理员或使用 Moss 内置浏览器。

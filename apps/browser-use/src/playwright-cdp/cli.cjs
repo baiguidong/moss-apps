@@ -17,6 +17,12 @@ process.argv = process.argv.map((arg, index) => {
 })
 Promise.resolve().then(async () => {
   let args = process.argv.slice(2)
+  if (args.includes('--moss-embedded')) {
+    // Discovery must not create a page. Without a desktop session fail closed.
+    const endpoint = process.env.MOSS_BROWSER_ENDPOINT || 'http://127.0.0.1:0'
+    if (!/^http:\/\/127\.0\.0\.1:\d+(?:\/[a-f0-9-]+\/)?$/.test(endpoint)) throw new Error('内置浏览器连接无效。')
+    args = [...args.filter(arg => arg !== '--moss-embedded'), '--cdp-endpoint', endpoint]
+  }
   if (args.includes('--moss-managed-browser') && !args.some(arg => ['--help', '-h', '--version', '-V'].includes(arg))) {
     const result = await require('./managed.cjs').createManagedEndpoint(args)
     process.stdin.once('end', result.close)
