@@ -4,12 +4,12 @@
 
 ## 浏览器连接
 
-0.1.12 需搭配实现浏览器连接验证的新版 Core 使用。在「插件 → 网页操控 → 切换浏览器」选择目标，验证通过后再确认切换。验证只操作临时网页，检查输入、点击、快照和截图。令牌与路径可在高级设置中调整。升级保留原有模式。
+0.1.13 需搭配实现浏览器连接验证的新版 Core 使用。在「插件 → 网页操控 → 切换浏览器」选择目标，点击「切换到…」。Moss 自动验证并在成功后切换，失败或取消则保留原设置。Playwright 会自动在临时网页上输入、点击、读取快照和截图，无需手动点击测试页。令牌与路径可在高级设置中调整。升级保留原有模式。
 
 | 模式 | 使用方式 |
 | --- | --- |
 | Moss 内置浏览器（新版桌面首次安装默认） | 使用独立的 Electron 窗口，无需下载内核。每个会话独立保存登录数据。首次实际使用时自动验证。 |
-| 独立浏览器 | 点击「下载并验证」准备 Chrome for Testing。无需扩展，固定保留网站登录状态，并发或重复连接复用同一个实例。 |
+| 独立浏览器 | 点击「下载并切换到独立浏览器」准备 Chrome for Testing。无需扩展，固定保留网站登录状态，并发或重复连接复用同一个实例。 |
 | 日常 Chrome | 安装 [Playwright 官方扩展](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)，允许连接后使用原来的标签页、书签、扩展和登录状态。可在高级设置保存扩展令牌，以免重复确认。 |
 
 无法访问商店时，在日常 Chrome 设置中选择「下载离线扩展」，参阅[安装教程](src/playwright-cdp/extension/安装说明.txt)。Chrome 策略可能限制本地安装。高级设置也支持已有 CDP 服务，验证要求目标能访问本机测试页。下文的专用浏览器指独立 Chrome for Testing。
@@ -37,7 +37,7 @@ bun install
 bun run --cwd apps/browser-use check
 bun run --cwd apps/browser-use test
 node scripts/package-app.mjs --app moss.browser-use
-python3 apps/browser-use/scripts/package-offline.py artifacts/moss.browser-use/0.1.12/moss.browser-use-0.1.12-darwin-arm64.zip
+python3 apps/browser-use/scripts/package-offline.py artifacts/moss.browser-use/0.1.13/moss.browser-use-0.1.13-darwin-arm64.zip
 node apps/browser-use/scripts/verify-host.mjs
 node apps/browser-use/scripts/verify-browser-startup.mjs
 node apps/browser-use/scripts/verify-managed-browser.mjs

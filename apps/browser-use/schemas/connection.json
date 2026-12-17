@@ -1,7 +1,7 @@
 {
   "type": "object",
   "title": "浏览器连接设置",
-  "description": "验证通过后可切换浏览器。",
+  "description": "点击切换后自动验证，成功后切换浏览器。",
   "propertyNames": {
     "enum": [
       "mode",
