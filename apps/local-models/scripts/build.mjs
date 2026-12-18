@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { chmod, copyFile, cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,26 @@ const resources = [
   },
 ]
 const run = (file, args) => execFileSync(file, args, { cwd: root, stdio: 'inherit' })
+
+async function normalizeMachOUuid(file) {
+  const data = await readFile(file)
+  if (data.readUInt32LE(0) !== 0xfeedfacf) throw new Error('whisper-server 不是 64 位 Mach-O 文件。')
+  const uuid = createHash('sha256').update('moss.local-models/whisper-server').digest().subarray(0, 16)
+  const commands = data.readUInt32LE(16)
+  let offset = 32
+  for (let index = 0; index < commands; index++) {
+    const command = data.readUInt32LE(offset)
+    const size = data.readUInt32LE(offset + 4)
+    if (command === 0x1b && size >= 24) {
+      uuid.copy(data, offset + 8)
+      await writeFile(file, data)
+      run('codesign', ['--force', '--sign', '-', '--timestamp=none', file])
+      return
+    }
+    offset += size
+  }
+  throw new Error('whisper-server 缺少 Mach-O UUID。')
+}
 
 if (process.platform !== 'darwin' || process.arch !== 'arm64') {
   throw new Error('Build this package on Apple Silicon macOS.')
@@ -47,7 +68,9 @@ for (const name of ['index.js', 'index.d.ts', 'indirect.js', 'package.json', 'LI
 }
 await copyFile(path.join(koffiRoot, 'build/koffi/darwin_arm64/koffi.node'), path.join(koffiOut, 'build/koffi/darwin_arm64/koffi.node'))
 
-const work = await mkdtemp(path.join(os.tmpdir(), 'moss-model-build-'))
+const work = path.join(os.tmpdir(), 'moss-local-model-build')
+await rm(work, { recursive: true, force: true })
+await mkdir(work)
 try {
   const [llama, whisper] = await Promise.all(resources.map(async resource => {
     const archive = path.join(cache, resource.name)
@@ -76,6 +99,7 @@ try {
   run('cmake', ['--build', build, '--target', 'whisper-server', '--parallel', '4'])
   await copyFile(path.join(whisper, 'LICENSE'), path.join(whisperOut, 'LICENSE'))
   await copyFile(path.join(build, 'bin/whisper-server'), path.join(whisperOut, 'whisper-server'))
+  await normalizeMachOUuid(path.join(whisperOut, 'whisper-server'))
   await chmod(path.join(whisperOut, 'whisper-server'), 0o755)
   await chmod(path.join(llamaOut, 'llama-server'), 0o755)
   run(path.join(llamaOut, 'llama-server'), ['--version'])
