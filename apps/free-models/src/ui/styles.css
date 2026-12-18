@@ -1,0 +1,22 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--background, Canvas);
+  color: var(--foreground, CanvasText);
+  font: 14px Inter, system-ui, sans-serif;
+}
+
+main { min-height: 100dvh; display: grid; }
+#notice { place-self: center; padding: 24px; text-align: center; }
+#status { margin: 0; overflow-wrap: anywhere; }
+button {
+  margin-top: 12px;
+  padding: 7px 14px;
+  border: 1px solid var(--border, GrayText);
+  border-radius: 6px;
+  background: var(--card, Canvas);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+iframe { width: 100%; height: 100dvh; border: 0; }
