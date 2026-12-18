@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.free-models",
+  "summary": "在 Moss 内登录并管理 Our Free Model 的免费模型渠道。",
+  "description": "把 our-free-model-standalone 的管理页面放进 Moss，账号和模型配置保存在本机 App 数据目录。",
+  "platforms": ["darwin-arm64", "darwin-x64", "win32-x64", "linux-x64"],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/free-models",
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "featured": false
+}

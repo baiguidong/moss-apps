@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.free-models",
+  "version": "0.1.0",
+  "displayName": "免费模型",
+  "category": "ai",
+  "keywords": ["免费模型", "Our Free Model", "模型账号", "渠道登录", "AI"],
+  "description": "在 Moss 内管理和登录 Our Free Model 的免费模型渠道。",
+  "icon": "assets/icon.svg",
+  "hostApi": "^3.22.0",
+  "toolScope": "session",
+  "publisher": {"id": "moss", "name": "Moss"},
+  "navigation": {"location": "more", "viewId": "channels"},
+  "ui": {
+    "entry": "dist/ui/index.html",
+    "window": {"width": 1200, "height": 820, "resizable": true}
+  },
+  "permissions": [],
+  "backend": {
+    "entry": "dist/backend/main.mjs",
+    "runtime": "node",
+    "apiVersion": 1,
+    "lifecycle": "persistent",
+    "actions": [
+      {"name": "console.open", "inputSchema": "schemas/open.json", "outputSchema": "schemas/status.json", "timeoutMs": 30000}
+    ]
+  },
+  "contributes": {
+    "views": [{"id": "channels", "title": "免费模型", "route": "#/channels", "icon": "sparkles", "order": 230}]
+  },
+  "overview": {"description": "在 Moss 内打开 Our Free Model 管理页面，登录各类免费模型渠道并管理本机 API。"}
+}
