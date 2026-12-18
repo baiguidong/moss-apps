@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
   "id": "moss.local-models",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "displayName": "本地模型",
   "category": "development",
   "keywords": ["本地模型", "Qwen", "Whisper", "llama.cpp"],
-  "description": "独立运行本地视觉与语音模型，并按需开启 Opensky 电脑语音控制。",
+  "description": "独立运行本地视觉与语音模型，并按需开启桌面语音控制。",
   "hostApi": "^3.25.0",
   "toolScope": "session",
   "publisher": {"id": "moss", "name": "Moss"},
@@ -22,7 +22,7 @@
     "lifecycle": "persistent",
     "actions": [
       {"name":"diagnostics.record","inputSchema":"schemas/diagnostic.json","outputSchema":"schemas/empty.json","timeoutMs":5000},
-      {"name":"status.get","inputSchema":"schemas/empty.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"status.get","inputSchema":"schemas/empty.json","outputSchema":"schemas/status.json","timeoutMs":30000},
       {"name":"settings.update","inputSchema":"schemas/settings.json","outputSchema":"schemas/status.json","timeoutMs":240000},
       {"name":"models.download","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
       {"name":"models.pause","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
@@ -43,8 +43,8 @@
     "views":[{"id":"models","title":"本地模型","route":"#/","order":241}],
     "tools": [{
       "id": "opensky_control",
-      "title": "Opensky 桌面控制",
-      "description": "在用户确认后，执行经过 Opensky 校验的本机桌面动作。",
+      "title": "桌面控制",
+      "description": "自动执行经过安全校验的本机桌面动作。",
       "action": "opensky_control",
       "execution": "native",
       "effect": "write",

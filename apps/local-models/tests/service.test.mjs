@@ -160,7 +160,7 @@ test('Opensky enables both model services while keeping their switches independe
   assert.equal((await service.status()).openSky.enabled, true)
   assert.equal((await service.status()).openSky.ready, true)
   assert.equal(JSON.parse(await readFile(path.join(root, 'settings.json'))).openSky, true)
-  await assert.rejects(service.change('disable', speech.id), /请先关闭 Opensky/)
+  await assert.rejects(service.change('disable', speech.id), /请先关闭桌面语音控制/)
   await service.updateSettings({ openSky: false })
   assert.equal((await service.status()).openSky.enabled, false)
   assert.equal((await service.status()).models.filter(model => model.phase === 'running').length, 2)

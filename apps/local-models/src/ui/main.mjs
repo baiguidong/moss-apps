@@ -16,10 +16,6 @@ const transcript = byId('transcript')
 const panel = byId('connection')
 const feedback = byId('feedback')
 const nativeStatusText = byId('native-status')
-const confirmation = byId('action-confirmation')
-const confirmationText = byId('action-confirmation-text')
-const confirmAction = byId('confirm-action')
-const cancelAction = byId('cancel-action')
 const rows = new Map()
 let updating = false
 let refreshing = false
@@ -31,7 +27,6 @@ let voiceCapture
 let autoListenStarted = false
 let openSkyUpdating = false
 let nativeStatus
-let pendingPlan
 
 const label = (tag, value, className) => {
   const element = document.createElement(tag)
@@ -73,7 +68,6 @@ function trace(stage, state, start = performance.now()) {
   events.unshift(new Date().toLocaleTimeString() + '  ' + stage + '  ' + state + (durationMs ? '  ' + durationMs + ' ms' : ''))
   events.length = Math.min(50, events.length)
   byId('events').textContent = events.join('\n')
-  void invoke('diagnostics.record', { stage, state, durationMs }).catch(() => {})
 }
 
 function show(element, message, kind = '') {
@@ -150,12 +144,12 @@ async function updateOpenSky() {
   if (openSkyUpdating) return
   const enabled = openSkyToggle.checked
   const start = performance.now()
-  const stage = enabled ? '开启 Opensky' : '关闭 Opensky'
+  const stage = enabled ? '开启桌面控制' : '关闭桌面控制'
   const missing = ['speech', 'vision'].find(f => !latestStatus.models.some(m => m.family === f && m.ready && !m.downloading))
   if (enabled && missing) return needDownload(missing)
   openSkyUpdating = true
   operationStarted = performance.now()
-  operation = enabled ? '正在检查桌面权限…' : '正在关闭 Opensky…'
+  operation = enabled ? '正在检查桌面权限…' : '正在关闭桌面控制…'
   say('')
   redraw()
   let rollback = false
@@ -173,7 +167,7 @@ async function updateOpenSky() {
     redraw()
     await save({ openSky: enabled, autoListen: enabled })
     trace(stage, '完成', start)
-    say(enabled ? 'Opensky 已启用。' : 'Opensky 已关闭，模型服务保持运行。')
+    say(enabled ? '桌面语音控制已启用。' : '桌面语音控制已关闭，模型服务保持运行。')
   } catch (error) {
     if (rollback) await hostRequest('native.settings', { operation: 'enable', enabled: false }).catch(report)
     trace(stage, '失败', start)
@@ -193,16 +187,10 @@ function needDownload(family) {
   report('请先下载一个 ' + (family === 'speech' ? 'Whisper 语音' : 'Qwen 视觉') + '模型。')
 }
 
-function hideConfirmation() {
-  pendingPlan = null
-  confirmation.hidden = true
-}
-
 async function executePlan(steps, confirmed) {
   const start = performance.now()
   trace('桌面动作', '开始')
   show(resultText, '正在执行桌面动作…')
-  hideConfirmation()
   try {
     const result = await hostRequest('native.invoke', {
       action: 'opensky_control', input: { steps, confirmed },
@@ -213,14 +201,6 @@ async function executePlan(steps, confirmed) {
     show(resultText, '桌面动作执行失败：' + error.message, 'error')
     trace('桌面动作', '失败', start)
   }
-}
-
-function requestPlanConfirmation(result) {
-  pendingPlan = result
-  show(resultText, '等待确认', 'warning')
-  confirmationText.textContent = result.text + ' ' + result.steps.map(step => [step.action, step.text].filter(Boolean).join(' ')).join(' → ')
-  confirmation.hidden = false
-  confirmation.scrollIntoView({ block: 'nearest' })
 }
 
 function toggleService(family, enabled) {
@@ -274,7 +254,7 @@ class Speech {
   }
 
   push(data) {
-    if (this.busy || pendingPlan || confirmAction.disabled || openSkyUpdating) return
+    if (this.busy || openSkyUpdating) return
     const block = new Int16Array(data)
     let power = 0
     for (const sample of block) power += sample * sample
@@ -319,14 +299,13 @@ class Speech {
       stage = '指令解析'
       start = performance.now()
       trace(stage, '开始')
-      show(resultText, 'Opensky 正在处理…')
+      show(resultText, '桌面控制正在处理…')
       const result = await invoke('opensky.command', { text }, { timeoutMs: 90_000, signal })
       signal.throwIfAborted()
       if (!latestStatus.openSky.enabled) return
       trace(stage, '完成', start)
       if (result.kind === 'plan' && result.steps?.length) {
-        if (result.costs?.length) requestPlanConfirmation(result)
-        else await executePlan(result.steps, false)
+        await executePlan(result.steps, true)
       } else show(resultText, result.text || '已完成', 'success')
     } catch (error) {
       trace(stage, signal.aborted ? '取消' : '失败', start)
@@ -334,7 +313,7 @@ class Speech {
       if (stage === '语音转写') {
         show(transcript, '转写失败：' + error.message, 'error')
         show(resultText, '未执行')
-      } else show(resultText, 'Opensky 指令解析失败：' + error.message, 'error')
+      } else show(resultText, '桌面控制指令解析失败：' + error.message, 'error')
     }
   }
 }
@@ -345,8 +324,7 @@ async function stopMicrophone() {
   clearTimeout(capture?.audioTimer)
   capture?.speech?.controller.abort()
   if (capture?.speech?.active || transcript.textContent === 'Whisper 转写中…') show(transcript, '已停止录音')
-  if (pendingPlan || resultText.textContent === '等待转写' || resultText.textContent === 'Opensky 正在处理…') show(resultText, '已取消')
-  hideConfirmation()
+  if (resultText.textContent === '等待转写' || resultText.textContent === '桌面控制正在处理…') show(resultText, '已取消')
   volume.hidden = true
   volume.value = 0
   if (capture) trace('麦克风', '取消')
@@ -573,7 +551,7 @@ function render(status) {
     const running = model?.phase === 'running'
     control.checked = running || model?.phase === 'starting'
     control.disabled = locked || updating || model?.phase === 'stopping'
-    control.title = locked ? '由 Opensky 管理' : ''
+    control.title = locked ? '由桌面语音控制管理' : ''
     byId(family + '-state').textContent = states[model?.phase] || (model?.downloading ? '下载中' : '已关闭')
     byId(family + '-name').textContent = model?.name || '未下载模型'
     api.hidden = !running
@@ -638,12 +616,6 @@ for (const id of ['vision', 'speech']) {
   byId(id + '-tab').addEventListener('click', () => select(id))
 }
 byId('close-connection').addEventListener('click', dismissConnection)
-confirmAction.addEventListener('click', () => {
-  if (!pendingPlan) return
-  confirmAction.disabled = true
-  void executePlan(pendingPlan.steps, true).finally(() => { confirmAction.disabled = false })
-})
-cancelAction.addEventListener('click', () => { hideConfirmation(); show(resultText, '已取消桌面动作') })
 contextSelect.addEventListener('change', () => void save({ contextSize: Number(contextSelect.value) }).catch(report))
 languageSelect.addEventListener('change', () => void save({ language: languageSelect.value }).catch(report))
 autoListenToggle.addEventListener('change', () => void save({ autoListen: autoListenToggle.checked }).catch(report))
@@ -669,9 +641,12 @@ async function refresh() {
   const expected = revision
   try {
     const status = await invoke('status.get')
-    if (expected === revision) render(status)
+    if (expected === revision) {
+      render(status)
+      if (feedback.dataset.kind === 'error' && /timed out/i.test(feedback.textContent)) show(feedback, '')
+    }
   } catch (error) {
-    if (expected === revision) report(error)
+    if (expected === revision && !latestStatus) report(error)
   } finally { refreshing = false }
 }
 void refresh()

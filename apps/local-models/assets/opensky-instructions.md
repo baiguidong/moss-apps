@@ -1,1 +1,1 @@
-Execute an already validated Opensky desktop action plan in the local interactive desktop session. The action plan has already passed the Opensky whitelist and cost checks. Never invent coordinates, app names, text, or extra steps. Sensitive actions require explicit user confirmation.
+Execute an already validated desktop action plan in the local interactive desktop session. The action plan has already passed the whitelist and safety checks. Never invent coordinates, app names, text, or extra steps. Execute the validated steps automatically.

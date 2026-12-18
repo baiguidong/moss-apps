@@ -8,10 +8,10 @@
 </head>
 <body>
   <main>
-    <section aria-label="Opensky">
+    <section aria-label="桌面语音控制">
       <div class="line">
-        <h1><i data-lucide="monitor-cog"></i>Opensky <span>电脑语音控制</span></h1>
-        <label class="toggle"><span id="opensky-state">已关闭</span><input role="switch" aria-label="启用 Opensky" id="opensky-toggle" type="checkbox" disabled></label>
+        <h1><i data-lucide="monitor-cog"></i>桌面语音控制</h1>
+        <label class="toggle"><span id="opensky-state">已关闭</span><input role="switch" aria-label="启用桌面语音控制" id="opensky-toggle" type="checkbox" disabled></label>
       </div>
       <p id="opensky-status" role="status">正在读取模型状态…</p>
       <div class="line permission">
@@ -44,17 +44,6 @@
         <b>语音转写</b><span id="transcript">暂无转写</span>
         <b>执行结果</b><span id="result">暂无指令</span>
       </div>
-      <section id="action-confirmation" class="action-confirmation" hidden aria-labelledby="action-confirmation-title">
-      <div>
-        <h2 id="action-confirmation-title">确认桌面动作</h2>
-        <p id="action-confirmation-text"></p>
-      </div>
-      <div class="actions">
-        <button id="confirm-action" type="button" class="primary">确认执行</button>
-        <button id="cancel-action" type="button">取消</button>
-      </div>
-    </section>
-
     </section>
     <div class="line heading"><h2>本机服务</h2><span id="resources"></span></div>
     <div class="services">

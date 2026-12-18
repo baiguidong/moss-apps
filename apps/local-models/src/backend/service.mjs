@@ -124,7 +124,7 @@ export class ModelService {
       enabled: this.openSky,
       phase: !this.openSky ? 'disabled' : ready ? 'running' : 'degraded',
       ready,
-      error: this.openSky && !ready ? 'Opensky 需要同时启用视觉模型和语音模型。' : '',
+      error: this.openSky && !ready ? '桌面语音控制需要同时启用视觉模型和语音模型。' : '',
       visionModel: vision?.model.id || null,
       speechModel: speech?.model.id || null,
     }
@@ -174,7 +174,7 @@ export class ModelService {
       const model = this.catalog.find(item => item.id === id)
       if (!model) throw new Error('未知模型。')
       if (this.openSky && ['disable', 'remove', 'enable'].includes(action)) {
-        throw new Error('请先关闭 Opensky，再单独调整模型服务。')
+        throw new Error('请先关闭桌面语音控制，再单独调整模型服务。')
       }
       await this[action](model)
       return this.status()
@@ -240,9 +240,9 @@ export class ModelService {
 
   async captureScreen(signal) {
     try {
-      if (!this.platformRequest) throw new Error('Opensky 尚未连接 Moss 屏幕捕获能力。')
+      if (!this.platformRequest) throw new Error('桌面控制尚未连接 Moss 屏幕捕获能力。')
       const file = await this.platformRequest('screen.capture', {}, { signal, timeoutMs: 30_000 })
-      if (!file?.path) throw new Error('Opensky 没有获得屏幕文件。')
+      if (!file?.path) throw new Error('桌面控制没有获得屏幕文件。')
       const thumbnail = await this.platformRequest('file.thumbnail', {
         path: file.path, width: 1440, height: 1440,
       }, { signal, timeoutMs: 30_000 })
@@ -259,11 +259,11 @@ export class ModelService {
     const start = Date.now()
     await this.log('opensky.command.start')
     try {
-      if (!this.openSky) throw new Error('请先开启 Opensky。')
+      if (!this.openSky) throw new Error('请先开启桌面语音控制。')
       const vision = this.runs.get('vision')
       const speech = this.runs.get('speech')
       if (vision?.phase !== 'running' || speech?.phase !== 'running') {
-        throw new Error('Opensky 需要同时启用视觉模型和语音模型。')
+        throw new Error('桌面语音控制需要同时启用视觉模型和语音模型。')
       }
       const core = new OpenSkyCore({
         request: this.request,

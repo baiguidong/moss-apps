@@ -65,7 +65,7 @@ function executeStep(step) {
     case 'press': return driver.press(step.text)
     case 'type': return driver.type(step.text)
     case 'wait': return delay(Math.round(Math.max(0, Math.min(15, step.seconds || 0)) * 1000))
-    default: throw new Error(`Opensky 原生适配器不支持 ${step.action}。`)
+    default: throw new Error(`桌面控制原生适配器不支持 ${step.action}。`)
   }
 }
 
@@ -90,7 +90,7 @@ export function createAdapter({ control, expectedBundleId }) {
     async finish() {},
     invalidate() {},
     async invokeTool(action, input, session, signal) {
-      if (action !== 'opensky_control') throw new Error('未知 Opensky 原生动作。')
+      if (action !== 'opensky_control') throw new Error('未知桌面控制原生动作。')
       control.assertLocal(session)
       const steps = validate(input?.steps)
       if (!input || input.confirmed !== true && steps.some(step => cost(step))) {
@@ -103,7 +103,7 @@ export function createAdapter({ control, expectedBundleId }) {
         for (const step of steps) {
           inner.throwIfAborted()
           control.guard(session, epoch)
-          if (!supportedActions.has(step.action)) throw new Error(`Opensky 原生适配器不支持 ${step.action}。`)
+          if (!supportedActions.has(step.action)) throw new Error(`桌面控制原生适配器不支持 ${step.action}。`)
           await executeStep(step)
           executed.push(step.action)
         }

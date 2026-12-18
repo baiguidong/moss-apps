@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "appId": "moss.local-models",
-  "summary": "独立运行本地 Qwen3-VL、Whisper 和 Opensky 语音控制。",
-  "description": "在 Apple Silicon Mac 上按需下载并启动本地视觉与语音服务，开启 Opensky 后可进入本机电脑语音控制模式。",
+  "summary": "独立运行本地 Qwen3-VL、Whisper 和桌面语音控制。",
+  "description": "在 Apple Silicon Mac 上按需下载并启动本地视觉与语音服务，开启桌面语音控制后可操作本机电脑。",
   "platforms": ["darwin-arm64"],
   "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/local-models",
   "repository": "https://github.com/baiguidong/moss-apps",
