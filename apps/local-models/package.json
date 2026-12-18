@@ -1,0 +1,16 @@
+{
+  "name": "@moss/local-models-app",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@moss/app-sdk": "workspace:*",
+    "koffi": "2.8.0",
+    "lucide": "0.564.0"
+  }
+}

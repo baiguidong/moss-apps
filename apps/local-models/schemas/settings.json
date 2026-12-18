@@ -1,0 +1,1 @@
+{"type":"object","minProperties":1,"properties":{"contextSize":{"type":"integer","enum":[8192,16384,32768,65536,131072]},"language":{"type":"string","enum":["auto","zh","en","ja","ko","es","fr","de"]},"autoListen":{"type":"boolean"},"openSky":{"type":"boolean"}},"additionalProperties":false}

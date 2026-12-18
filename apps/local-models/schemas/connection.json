@@ -1,0 +1,14 @@
+{
+  "type":"object",
+  "required":["baseUrl","model","healthUrl"],
+  "properties":{
+    "baseUrl":{"type":"string"},
+    "model":{"type":"string"},
+    "healthUrl":{"type":"string"},
+    "apiKey":{"type":"string"},
+    "messagesUrl":{"type":"string"},
+    "chatUrl":{"type":"string"},
+    "inferenceUrl":{"type":"string"}
+  },
+  "additionalProperties":false
+}

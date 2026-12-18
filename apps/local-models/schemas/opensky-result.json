@@ -1,0 +1,12 @@
+{
+  "type":"object",
+  "required":["kind","text","local"],
+  "properties":{
+    "kind":{"enum":["executed","plan","answer"]},
+    "text":{"type":"string"},
+    "local":{"type":"boolean"},
+    "steps":{"type":"array"},
+    "costs":{"type":"array","items":{"type":"string"}}
+  },
+  "additionalProperties":false
+}

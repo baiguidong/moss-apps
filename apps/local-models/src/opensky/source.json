@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/saadkamal/opensky",
+  "commit": "8ffbe2c883efc585fba64ecfbaec617b4bfb1991",
+  "files": {
+    "app/commands.js": "fa8dd5ddf96f7c6083e339843a8d7a1a4686199ed4b23ce12de02e5c408e0edb",
+    "app/shortcuts.js": "e531e16582d47fedee28bcecad28c51e671d5f558ae07aecc2ec18bdd914e103",
+    "app/languages.js": "e4eada199b22bad3dba2102183a4671d3d61040acf9a55c77f070bcd69377b6e",
+    "app/phrases.json": "c02448918a42eb4bd0dd28104bb71c31edb050ff61ed8ae73882f8ce4b04843f",
+    "app/windows-apps.js": "182b8cb1f2dd0f6b23f1c91fdba68918fdf850844c019204b61903abb8f4dde9",
+    "app/conversation.js": "6294e68fd9a172785a10c0eeb1073f41678671d9ae0d67b8ac465e39d2234b64",
+    "app/speech.js": "9f93f05df896132b2839c5b798373aac9c37b3b38afd448b63ec9ecf964c38f4",
+    "app/chat-stream.js": "d013eaeaa448a29ffb9679c750b3776597db59167cffa77c0949e4cba8f6d7bd",
+    "app/controls/cost.js": "c1f57c1caaa964d7f5f725ce2d045b955c84a4e45178a65007799f4de424884d",
+    "app/realtime.js": "60cbc6213d67f122ba3b80561ce9627088a64160a2684b574f7ee887b6887b75",
+    "app/local-vision.js": "53cd009e61f41e65bdabe19d1b09ebf8d3bd2c5d5062e707871fd62f4786c779",
+    "app/local-services.js": "1d2ab82e77328e48f5b482d5480e64415abf2cea5c9c08ec739b112ee93b251c",
+    "app/input-guard.js": "d0ef281bf3345273f86f29b7a719a7521134b04bb94046c397289656467c5a1b",
+    "app/native.js": "3ebfc58dd265a1fcd34232f1c10b3c70c76f38ce445f060b6db997b37d5f1072",
+    "app/i18n.js": "c81afe0c8549a1f66018c902f5214f98736005efc3ca684d5e59d8b4d19786e1",
+    "app/controls/map.js": "3fc96ef219bd2688c19b5b02d5f23ecf98aaa68a87e6a4f0d81ee35cc43a7095",
+    "app/controls/front.js": "5683fbb8e2f8ff3fa2fb894d6c71fc589eb0a3d77b805ab8607990ec1efda676",
+    "app/controls/guard.js": "a485a10380c13169fec92c8fc1870fc2b084534e4913749e63365a5291b077f9",
+    "app/controls/review.js": "7ab347a2fc14d8000d965db7219ed4fccbfe34be791264d180e54de9d6ff637a",
+    "app/controls/answer.js": "ae25e7a4b5d6e622f8f7f0e9256e1ee52f8f80cd66c3792c36fde16fbe452485",
+    "app/controls/numbers.js": "5bb32bd0a272e2f8c236b6f21f1afb512ca68743576c49508e25e17dc3f7e2a0",
+    "app/controls/question.js": "c476786acfd023388428b407bad3c4927edba441005dcd420ba8f7e4e3b62ad1",
+    "app/controls/platform.js": "cf345f893f4f8dcdeb64d4090aed47f0c56831ffda54776c6a69eef9e573be3b"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.local-models",
+  "version": "0.3.0",
+  "displayName": "本地模型",
+  "category": "development",
+  "keywords": ["本地模型", "Qwen", "Whisper", "llama.cpp"],
+  "description": "独立运行本地视觉与语音模型，并按需开启 Opensky 电脑语音控制。",
+  "hostApi": "^3.25.0",
+  "toolScope": "session",
+  "publisher": {"id": "moss", "name": "Moss"},
+  "platforms": ["darwin-arm64"],
+  "permissions": ["platform:media", "platform:files", "platform:screen-capture", "desktop:control"],
+  "ui": {
+    "entry": "dist/ui/index.html",
+    "window": {"width": 970, "height": 750, "resizable": true}
+  },
+  "backend": {
+    "entry": "dist/backend/main.mjs",
+    "runtime": "node",
+    "apiVersion": 1,
+    "lifecycle": "persistent",
+    "actions": [
+      {"name":"diagnostics.record","inputSchema":"schemas/diagnostic.json","outputSchema":"schemas/empty.json","timeoutMs":5000},
+      {"name":"status.get","inputSchema":"schemas/empty.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"settings.update","inputSchema":"schemas/settings.json","outputSchema":"schemas/status.json","timeoutMs":240000},
+      {"name":"models.download","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"models.pause","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"models.remove","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"models.enable","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"models.disable","inputSchema":"schemas/model.json","outputSchema":"schemas/status.json","timeoutMs":10000},
+      {"name":"opensky.command","inputSchema":"schemas/opensky-command.json","outputSchema":"schemas/opensky-result.json","timeoutMs":120000},
+      {"name":"connection.get","inputSchema":"schemas/model.json","outputSchema":"schemas/connection.json","timeoutMs":10000}
+    ]
+  },
+  "nativeAdapter": {
+    "kind": "desktop-control",
+    "apiVersion": 1,
+    "entry": "dist/native/entry.mjs"
+  },
+  "host": {"protocols": ["moss.platform/v1", "moss.host/v1"]},
+  "contributes": {
+    "views":[{"id":"models","title":"本地模型","route":"#/","order":241}],
+    "tools": [{
+      "id": "opensky_control",
+      "title": "Opensky 桌面控制",
+      "description": "在用户确认后，执行经过 Opensky 校验的本机桌面动作。",
+      "action": "opensky_control",
+      "execution": "native",
+      "effect": "write",
+      "permission": "desktop:control",
+      "inputSchema": "schemas/opensky-native.json",
+      "instructions": "assets/opensky-instructions.md"
+    }]
+  },
+  "navigation": {"location":"more","viewId":"models"}
+}

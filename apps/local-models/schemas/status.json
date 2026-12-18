@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "required": ["models", "memoryBytes", "freeBytes", "contextSize", "contextSizes", "language", "autoListen", "openSky"],
+  "properties": {
+    "memoryBytes": {"type":"integer","minimum":0},
+    "freeBytes": {"type":"integer","minimum":0},
+    "contextSize": {"type":"integer","enum":[8192,16384,32768,65536,131072]},
+    "contextSizes": {"type":"array","items":{"type":"integer","enum":[8192,16384,32768,65536,131072]}},
+    "language": {"type":"string","enum":["auto","zh","en","ja","ko","es","fr","de"]},
+    "autoListen": {"type":"boolean"},
+    "openSky": {
+      "type":"object",
+      "required":["enabled","phase","ready","error","visionModel","speechModel"],
+      "properties":{
+        "enabled":{"type":"boolean"},
+        "phase":{"enum":["disabled","degraded","running"]},
+        "ready":{"type":"boolean"},
+        "error":{"type":"string"},
+        "visionModel":{"type":["string","null"]},
+        "speechModel":{"type":["string","null"]}
+      },
+      "additionalProperties":false
+    },
+    "models": {
+      "type":"array",
+      "items":{
+        "type":"object",
+        "required":["id","family","name","size","downloaded","ready","downloading","phase","error"],
+        "properties":{
+          "id":{"type":"string"},
+          "family":{"enum":["vision","speech"]},
+          "name":{"type":"string"},
+          "size":{"type":"integer","minimum":1},
+          "downloaded":{"type":"integer","minimum":0},
+          "ready":{"type":"boolean"},
+          "downloading":{"type":"boolean"},
+          "phase":{"enum":["idle","starting","running","stopping"]},
+          "error":{"type":"string"}
+        },
+        "additionalProperties":false
+      }
+    }
+  },
+  "additionalProperties":false
+}

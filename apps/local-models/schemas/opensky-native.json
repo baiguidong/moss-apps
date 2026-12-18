@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "required": ["steps", "confirmed"],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "type": "object", "additionalProperties": true }
+    },
+    "confirmed": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}
