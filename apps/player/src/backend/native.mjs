@@ -9,7 +9,6 @@ import { connect } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 const windows = process.platform === 'win32'
-const binaries = platformBinaries(process.platform + '-' + process.arch)
 async function openPipe(path,child) {
   for(let n=0;n<150 && child.exitCode===null;n++){
     const socket=connect(path)
@@ -26,14 +25,15 @@ const archives = new URL(import.meta.url.endsWith('native.mjs') ? '../../dist/ba
 const installs = new Map()
 export function executable(dir, tool) {
   const name = tool === 'mpv' ? tool : 'ffmpeg'
-  const key = join(dir, name + '-' + binaries[name].sha.slice(0,12))
-  if (!installs.has(key)) installs.set(key, unpack(key, name).catch(e => { installs.delete(key); throw e }))
+  const { sha } = platformBinaries(process.platform + '-' + process.arch)[name]
+  const key = join(dir, name + '-' + sha.slice(0,12))
+  if (!installs.has(key)) installs.set(key, unpack(key, name, sha).catch(e => { installs.delete(key); throw e }))
   return installs.get(key).then(() => join(key, windows ? (tool==='mpv' ? 'mpv.exe' : 'ffmpeg-9.1-essentials_build/bin/'+tool+'.exe') : tool === 'mpv' ? 'mpv.app/Contents/MacOS/mpv' : 'ffmpeg/' + tool))
 }
-async function unpack(target, name) {
+async function unpack(target, name, sha) {
   if (await stat(target).then(s => s.isDirectory(), () => false)) return
   const archive = fileURLToPath(new URL(name + '.zip', archives))
-  if (createHash('sha256').update(await readFile(archive)).digest('hex') !== binaries[name].sha) throw Error('播放组件校验失败')
+  if (createHash('sha256').update(await readFile(archive)).digest('hex') !== sha) throw Error('播放组件校验失败')
   await mkdir(dirname(target), { recursive:true })
   const tmp = await mkdtemp(target + '-')
   try {
