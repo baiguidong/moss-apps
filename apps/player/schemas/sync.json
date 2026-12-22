@@ -1,0 +1,5 @@
+{
+  "type":"object","additionalProperties":false,
+  "properties":{"mode":{"enum":["status","enable","disable","now"]}},
+  "required":["mode"]
+}

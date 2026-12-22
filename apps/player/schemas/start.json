@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "time": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000000
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}

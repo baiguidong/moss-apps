@@ -1,0 +1,69 @@
+body[arco-theme] {
+  --player-green: #087e56;
+  --player-fill: #087e56;
+  --player-tint: color-mix(in srgb, var(--player-green) 11%, transparent);
+  --primary-6: 8,126,86;
+  --primary-5: 13,145,96;
+  --color-bg-1: var(--background,#fff);
+  --color-bg-2: var(--sidebar,#f6f8f7);
+  --color-text-1: var(--foreground,#1b2420);
+  --color-text-2: var(--foreground,#33423a);
+  --color-text-3: var(--muted-foreground,#626d68);
+  --color-border-2: var(--border,#dde4e0);
+  --color-fill-1: var(--muted,#f3f6f4);
+  --color-fill-2: var(--accent,#e9efeb);
+  --color-fill-3: var(--border,#dde4e0);
+  accent-color:var(--player-green);
+  font-family:var(--font-sans,system-ui);
+}
+body[arco-theme=dark] {
+  --player-green:#57d7a5;
+  --primary-6:87,215,165;
+  --color-bg-1:var(--background,#161917);
+  --color-bg-2:var(--sidebar,#1d211f);
+  --color-text-1:var(--foreground,#f4f6f4);
+  --color-text-2:var(--foreground,#dee5df);
+  --color-text-3:var(--muted-foreground,#a2afa8);
+  --color-border-2:var(--border,#353e39);
+  --color-fill-1:var(--muted,#272e2a);
+  --color-fill-2:var(--accent,#343d38);
+  --color-fill-3:var(--border,#37433d);
+}
+#app .unified-library{font-size:14px}
+#app .unified-sidebar{background:var(--color-bg-2);border-color:var(--color-border-2);padding:10px}
+#app .unified-sidebar:not(.collapsed){width:224px;flex-basis:224px}
+#app .unified-sidebar.collapsed{width:56px;flex-basis:56px}
+#app .sidebar-navigation button,#app .sidebar-search,#app .unified-toolbar .round-button{border-radius:7px;color:var(--color-text-1)}
+#app .sidebar-navigation button:hover,#app .unified-toolbar .round-button:hover{background:var(--color-fill-2)}
+#app .sidebar-navigation button.selected,#app .music-browser-toolbar button.active{color:var(--player-green);background:var(--player-tint);border-color:transparent}
+#app .sidebar-navigation svg,#app .row-heading button,#app .file-source-art svg,#app .local-picker svg,#app .media-category-placeholder,#app .music-art svg,#app .music-song .liked{color:var(--player-green)}
+#app .sidebar-search,#app .music-search,#app .local-picker input:not([type=checkbox]),#app .prefs select{background:var(--color-bg-1);color:var(--color-text-1);border:1px solid var(--color-border-2);border-radius:7px}
+#app .unified-toolbar .round-button{background:transparent;border-color:transparent}
+#app .unified-toolbar .round-button:last-child,#app .music-list-actions .primary,#app .source-empty-state button,#app .detail .start,#app .prefs button{background:var(--player-fill);color:white;border-radius:7px}
+#app .music-browser,#app .music-results,#app .music-browser-toolbar,#app .local-picker,#app .native{color:var(--color-text-1);background:var(--color-bg-1)}
+#app .music-browser-toolbar nav button{border-radius:7px}
+#app .local-picker{border:1px solid var(--color-border-2);border-radius:12px;box-shadow:0 12px 44px #0002}
+#app .local-picker button:hover{background:var(--color-fill-2);color:var(--color-text-1)}
+#app .local-picker input[type=checkbox]{accent-color:var(--player-green)}
+#app .source-empty-mark{background:var(--player-green);width:90px;height:90px}
+#app .source-empty-state h2,#app .row-heading h2{font-size:17px}
+#app .source-empty-state p{font-size:14px}
+#app .media-card .artwork,#app .song-cover,#app .music-art{background:var(--color-fill-1);border-radius:8px}
+#app .artwork progress{accent-color:var(--player-green)}
+#app .native p{color:var(--color-text-3)}
+#app .notice{color:var(--destructive,#cf493f)}
+#app :focus-visible{outline:2px solid var(--player-green);outline-offset:2px}
+#app .music-browser-toolbar{flex-wrap:wrap;height:auto;gap:8px;padding-block:10px}
+#app .music-browser-toolbar nav{min-width:0;max-width:100%;flex-shrink:1}
+@media(max-width:650px){#app .music-browser-toolbar nav button{padding:6px 9px;white-space:nowrap}}
+
+#app .mode-grid .horizontal-row{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:22px 16px}
+#app .mode-grid .media-card{width:100%;min-width:0}
+#app .mode-grid .media-card.landscape{width:100%}
+#app .media-card:hover .artwork{box-shadow:0 0 0 2px var(--player-green)}
+#app .media-card strong{font-size:14px}
+@media(max-width:560px){#app .mode-grid .horizontal-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}}
+
+#app .detail .close{background:#101615cc;color:white}
+
+#app .unified-library:has(.player.mini){box-sizing:border-box;padding-bottom:69px}

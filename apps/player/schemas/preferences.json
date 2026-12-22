@@ -1,0 +1,4 @@
+{
+  "type":"object","additionalProperties":false,
+  "properties":{"engine":{"enum":["auto","web","mpv"]},"resume":{"type":"boolean"},"advance":{"type":"boolean"},"speed":{"enum":[0.5,0.75,1,1.25,1.5,2]},"effect":{"enum":["flat","bass","voice","treble"]},"visual":{"enum":["particleStage","fresh"]},"playlists":{"type":"array","maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["name","ids"],"properties":{"name":{"type":"string","maxLength":80},"ids":{"type":"array","maxItems":3000,"items":{"type":"string","maxLength":32}}}}}}
+}

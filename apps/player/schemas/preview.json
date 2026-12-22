@@ -1,0 +1,4 @@
+{
+  "type":"object","required":["id"],"additionalProperties":false,
+  "properties":{"id":{"type":"string","maxLength":32},"time":{"type":"number","minimum":0,"maximum":604800}}
+}

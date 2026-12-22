@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "favorite": {
+      "type": "boolean"
+    },
+    "time": {
+      "type": "number",
+      "minimum": 0
+    },
+    "duration": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}

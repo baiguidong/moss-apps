@@ -1,0 +1,4 @@
+{
+  "type":"object","additionalProperties":false,
+  "properties":{"parentId":{"type":"string","maxLength":128},"cursor":{"type":"string","maxLength":128}}
+}

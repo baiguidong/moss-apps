@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "id": "moss.player",
+  "version": "1.0.0",
+  "displayName": "播放器",
+  "description": "使用 MPV 播放本地、Moss 云盘和 WebDAV 音视频，支持断点续播和影视资料匹配。",
+  "category": "creative",
+  "keywords": [
+    "BoxPlayer",
+    "播放器",
+    "音乐",
+    "影视",
+    "视频"
+  ],
+  "icon": "assets/icon.svg",
+  "hostApi": "^3.24.0",
+  "publisher": {
+    "id": "moss",
+    "name": "Moss"
+  },
+  "toolScope": "session",
+  "ui": {
+    "entry": "dist/ui/index.html",
+    "window": {
+      "width": 1280,
+      "height": 820
+    }
+  },
+  "navigation": {
+    "location": "more",
+    "viewId": "home"
+  },
+  "contributes": {
+    "views": [
+      {
+        "id": "home",
+        "title": "媒体库",
+        "route": "#/"
+      }
+    ],
+    "tools": [
+      {
+        "id": "find",
+        "title": "查找本地媒体",
+        "description": "按 query 搜索本地媒体库中的标题、文件名和类型。resume 为 true 时只返回可续播的条目，按最近播放排序，最多 30 项。",
+        "action": "library.find",
+        "effect": "read",
+        "inputSchema": "schemas/find.json",
+        "outputSchema": "schemas/result.json"
+      },
+      {
+        "id": "captions",
+        "title": "查找视频字幕",
+        "description": "使用 find 返回的视频 id，在已添加文件夹的同名 SRT 或 VTT 字幕中搜索 query，返回时间秒数和文本。按 nextOffset 继续读取。",
+        "action": "library.captions",
+        "effect": "read",
+        "inputSchema": "schemas/captions.json",
+        "outputSchema": "schemas/result.json"
+      },
+      {
+        "id": "start",
+        "title": "播放本地媒体",
+        "description": "用户明确要求播放时使用。用 find 返回的 id 启动 MPV，替换当前 MPV 播放。省略 time 时续播，指定 time 时从该秒数开始。",
+        "action": "library.start",
+        "effect": "write",
+        "inputSchema": "schemas/start.json",
+        "outputSchema": "schemas/result.json"
+      }
+    ]
+  },
+  "permissions": [
+    "local-files:pick",
+    "cloud-storage:read",
+    "cloud-storage:write"
+  ],
+  "host": {
+    "protocols": [
+      "moss.local-files/v1",
+      "moss.cloud-storage/v1"
+    ]
+  },
+  "backend": {
+    "entry": "dist/backend/main.mjs",
+    "runtime": "node",
+    "apiVersion": 1,
+    "lifecycle": "on-demand",
+    "actions": [
+      {
+        "name": "library.list",
+        "inputSchema": "schemas/list.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 300000
+      },
+      {
+        "name": "library.pick",
+        "inputSchema": "schemas/pick.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 300000
+      },
+      {
+        "name": "library.forget",
+        "inputSchema": "schemas/forget.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 300000
+      },
+      {
+        "name": "library.refresh",
+        "inputSchema": "schemas/list.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 300000
+      },
+      {
+        "name": "library.save",
+        "inputSchema": "schemas/save.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 300000
+      },
+      {
+        "name": "library.inspect",
+        "inputSchema": "schemas/media.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 60000
+      },
+      {
+        "name": "library.native",
+        "inputSchema": "schemas/media.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 60000
+      },
+      {
+        "name": "library.preferences",
+        "inputSchema": "schemas/preferences.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 60000
+      },
+      {
+        "name": "library.status",
+        "inputSchema": "schemas/list.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 60000
+      },
+      {
+        "name": "library.address",
+        "inputSchema": "schemas/media.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 60000
+      },
+      {
+        "name": "library.control",
+        "inputSchema": "schemas/control.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 10000
+      },
+      {
+        "name": "library.preview",
+        "inputSchema": "schemas/preview.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.changes",
+        "inputSchema": "schemas/list.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.connect",
+        "inputSchema": "schemas/connect.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.browse",
+        "inputSchema": "schemas/browse.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.disconnect",
+        "inputSchema": "schemas/disconnect.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.search",
+        "inputSchema": "schemas/search.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.match",
+        "inputSchema": "schemas/match.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.position",
+        "inputSchema": "schemas/position.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 10000
+      },
+      {
+        "name": "library.sync",
+        "inputSchema": "schemas/sync.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 45000
+      },
+      {
+        "name": "library.positions",
+        "inputSchema": "schemas/positions.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 10000
+      },
+      {
+        "name": "library.drive",
+        "inputSchema": "schemas/drive.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 45000
+      },
+      {
+        "name": "library.release",
+        "inputSchema": "schemas/release.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 45000
+      },
+      {
+        "name": "library.servers",
+        "inputSchema": "schemas/servers.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.find",
+        "inputSchema": "schemas/find.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.captions",
+        "inputSchema": "schemas/captions.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      },
+      {
+        "name": "library.start",
+        "inputSchema": "schemas/start.json",
+        "outputSchema": "schemas/result.json",
+        "timeoutMs": 30000
+      }
+    ]
+  },
+  "platforms": [
+    "darwin-arm64",
+    "win32-x64",
+    "win32-arm64"
+  ]
+}

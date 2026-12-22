@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "resume": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "video",
+        "audio"
+      ]
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

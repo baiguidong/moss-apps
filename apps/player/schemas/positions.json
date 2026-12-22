@@ -1,0 +1,4 @@
+{
+  "type":"object","required":["ids"],"additionalProperties":false,
+  "properties":{"ids":{"type":"array","maxItems":1800,"items":{"type":"string","maxLength":64}}}
+}

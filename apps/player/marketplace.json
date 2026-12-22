@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.player",
+  "summary": "用 MPV 播放本地和 WebDAV 影视，管理剧集、音乐与观看进度。云盘直放和进度同步需配套新版 Moss。",
+  "platforms": [
+    "darwin-arm64",
+    "win32-x64",
+    "win32-arm64"
+  ],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/player",
+  "repository": "https://github.com/baiguidong/moss-apps"
+}

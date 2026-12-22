@@ -1,0 +1,29 @@
+{
+  "name": "@moss/player-app",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "package:mac": "cd ../.. && node scripts/package-app.mjs --app moss.player --platform darwin-arm64",
+    "build": "bun scripts/build.mjs",
+    "check": "node --check src/backend/main.mjs && node --check src/backend/library.mjs && node --check src/backend/stream.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/player.browser.mjs"
+  },
+  "dependencies": {
+    "@moss/app-sdk": "workspace:*",
+    "vue": "3.5.28",
+    "three": "0.185.0",
+    "lucide-vue-next": "1.0.0",
+    "artplayer": "5.4.0",
+    "@arco-design/web-vue": "2.55.1",
+    "saxes": "5.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "vite": "^6.4.1",
+    "@vitejs/plugin-vue": "5.2.4",
+    "less": "^4.2.0"
+  }
+}

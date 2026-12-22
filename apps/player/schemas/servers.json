@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "remove": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

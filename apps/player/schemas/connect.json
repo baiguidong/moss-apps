@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "maxLength": 2048
+    },
+    "username": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "password": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "remember": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "required": [
+    "session",
+    "command"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "command": {
+      "enum": [
+        "stop",
+        "pause",
+        "seek",
+        "fullscreen",
+        "speed",
+        "volume",
+        "mute",
+        "audio",
+        "subtitle",
+        "delay",
+        "scale",
+        "relative"
+      ]
+    },
+    "time": {
+      "type": "number",
+      "minimum": 0
+    },
+    "value": {
+      "type": "number",
+      "minimum": -600,
+      "maximum": 9999
+    }
+  }
+}
