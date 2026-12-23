@@ -66,7 +66,7 @@ try {
   await page.locator('.media-card').filter({hasText:'改名影片'}).first().waitFor({state:'detached'})
   console.log('Automatic folder updates passed')
   await page.click('[title=播放设置]')
-  assert.equal(await page.locator('.prefs select').first().inputValue(),'mpv')
+  assert.equal(await page.getByLabel('视频播放方式').inputValue(),'web')
   await shot('settings')
   const sync=page.getByLabel('同步 WebDAV 观看进度')
   assert.equal(await sync.isChecked(),false)
@@ -75,7 +75,6 @@ try {
   await shot('sync')
   await sync.uncheck()
   await page.waitForSelector('[title=立即同步]',{state:'detached'})
-  await page.locator('.prefs select').first().selectOption('web')
   await page.click('.prefs button')
   await page.locator('.nav-children button').filter({hasText:'电影'}).click()
   await page.selectOption('[aria-label=类型]','纪录片')
@@ -231,6 +230,31 @@ try {
   await shot('narrow')
   await page.click('.player .close')
   await shot('songs')
+  await page.setViewportSize({width:1200,height:760})
+  execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=size=480x270:rate=12',
+    '-c:v','libx264','-pix_fmt','yuv420p','-t','6',join(folder,'本窗口测试.mp4')])
+  await page.locator('.nav-children button').filter({hasText:'电影'}).click()
+  await page.locator('.media-card').filter({hasText:'本窗口测试'}).first().click()
+  await page.click('.start')
+  await page.waitForFunction(()=>document.querySelector('#artPlayer video')?.currentTime > 0.2)
+  assert.equal(await page.locator('.video .native').count(),0)
+  await page.getByRole('button',{name:'在独立窗口打开'}).click()
+  await page.waitForFunction(()=>document.querySelector('.native .seek')?.valueAsNumber > 0.2,null,{timeout:30000})
+  await page.click('.video [title="返回"]')
+  await page.waitForFunction(async () => !(await window.mossApp.actions.invoke('library.status',{})).result.running)
+  await page.click('.detail .close')
+  execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=size=480x270:rate=12',
+    '-c:v','ffv1','-t','6',join(folder,'回退测试.mkv')])
+  await page.locator('.media-card').filter({hasText:'回退测试'}).first().click()
+  const {base,items:entries} = await library.invoke('list')
+  const fallbackUrl = base + entries.find(item=>item.name==='回退测试.mkv').id
+  await Promise.all([
+    page.waitForRequest(request=>request.resourceType()==='media' && request.url()===fallbackUrl),
+    page.click('.start')
+  ])
+  await page.waitForFunction(()=>document.querySelector('.native .seek')?.valueAsNumber > 0.2,null,{timeout:30000})
+  await page.getByText('本窗口无法播放此视频，画面已切换到独立的 MPV 窗口。').waitFor()
+  await page.click('.video [title="返回"]')
   assert.deepEqual(errors,[])
   console.log('Media library, seeking, resume, music and next track passed')
 } catch(e) { await shot('failure'); throw e }

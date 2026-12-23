@@ -1,23 +1,112 @@
 <script setup lang="ts">
 import Artplayer from 'artplayer'
-import { onMounted, onBeforeUnmount, ref } from 'vue'
-import { Volume2, VolumeX, RotateCcw, RotateCw, Pause, Play, Maximize, ChevronLeft, SkipBack, SkipForward, Captions } from 'lucide-vue-next'
-import { clock, current, queue, remember, step, invoke, preferences, refreshUrl, metadata } from '../library.mjs'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
+import { Volume2, VolumeX, RotateCcw, RotateCw, Pause, Play, Maximize, Minimize, ChevronLeft, SkipBack, SkipForward, Captions, Ellipsis, ExternalLink, PanelTop } from 'lucide-vue-next'
+import { clock, current, queue, remember, step, invoke, invokeBackground, preferences, refreshUrl } from '../library.mjs'
 const { item } = defineProps(['item'])
 Artplayer.RECONNECT_TIME_MAX = 0
 const native = ref(false)
+const openingMpv = ref(false)
+const triedMpvFallback = ref(false)
+const embedded = ref(false)
+const canEmbed = ref(false)
+const videoRegion = ref<HTMLElement>()
+const showPlaybackDetails = ref(false)
+const playbackDetailsToggle = ref<HTMLButtonElement>()
+const isFullscreen = ref(false)
+const seekDraft = ref<number | null>(null)
+const baseRates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
+type VideoBounds = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>
+const videoSurface = (window as Window & {
+  mossApp?: { videoSurface?: {
+    available(): Promise<{ supported: boolean, canDetach?: boolean }>
+    open(bounds: VideoBounds | undefined, detached: boolean): Promise<{ handle?: number, socketPath?: string, reusable?: boolean }>
+    place(bounds: VideoBounds | undefined, detached: boolean): Promise<void>
+    resize(bounds: VideoBounds): Promise<void>
+    fullscreen(): Promise<void>
+    close(): Promise<void>
+  } }
+}).mossApp?.videoSurface
+let videoRegionObserver: ResizeObserver | undefined
+let surfaceOpen = false
+let canDetach = false
+let reuseSurface: boolean | undefined
 const stats = ref<any>({})
+const duration = computed(() => Math.max(0, stats.value.duration || 0))
+const position = computed(() => Math.min(duration.value, seekDraft.value ?? (stats.value.time || 0)))
+const timelineText = computed(() => clock(position.value) + ' / ' + clock(duration.value))
+const speed = computed(() => stats.value.speed ?? preferences.speed)
+const rates = computed(() => baseRates.includes(speed.value)
+  ? baseRates
+  : [...baseRates, speed.value].sort((a, b) => a - b))
+
+function fullscreenChanged() {
+  isFullscreen.value = Boolean(document.fullscreenElement?.matches('.video'))
+}
+
+async function seek(event: Event) {
+  const time = (event.target as HTMLInputElement).valueAsNumber
+  seekDraft.value = time
+  if (await control('seek', time)) stats.value.time = time
+  if (seekDraft.value === time) seekDraft.value = null
+}
+
+function decoderLabel() {
+  const { decoder, width } = stats.value
+  if (decoder === 'd3d11va') return 'D3D11 硬件解码'
+  if (decoder === 'videotoolbox') return 'VideoToolbox 硬件解码'
+  if (decoder && decoder !== 'no') return decoder
+  return width ? '软件解码' : '正在打开'
+}
+function closeVideoRegion() {
+  videoRegionObserver?.disconnect()
+  videoRegionObserver = undefined
+  embedded.value = false
+  if (surfaceOpen) {
+    surfaceOpen = false
+    void videoSurface?.close().catch(()=>{})
+  }
+}
+function regionBounds() {
+  const { x, y, width, height } = videoRegion.value!.getBoundingClientRect()
+  return { x, y, width, height }
+}
+function fullscreen() {
+  if (!embedded.value && canDetach && surfaceOpen) return videoSurface!.fullscreen().catch(cause=>{failure.value=cause.message})
+  if (!embedded.value) return control('fullscreen')
+  const request = document.fullscreenElement
+    ? document.exitFullscreen()
+    : videoRegion.value?.closest('.video')?.requestFullscreen()
+  void request?.catch(cause => { failure.value=cause.message })
+}
+function watchVideoRegion() {
+  videoRegionObserver?.disconnect()
+  if (!videoRegion.value) return
+  videoRegionObserver = new ResizeObserver(() => {
+    if (videoRegion.value) void videoSurface?.resize(regionBounds()).catch(()=>{})
+  })
+  videoRegionObserver.observe(videoRegion.value)
+}
 async function control(command, value?, session=stats.value.session) {
   if (!session) return
   const args = command === 'seek' ? { time:value } : value === undefined ? {} : { value }
-  try { await invoke('control',{session,command,...args}) }
+  try {
+    const status = await invoke('control',{session,command,...args})
+    return status.running
+  }
   catch (cause) { failure.value=cause.message }
 }
 function keydown(event) {
+  if (event.code === 'Escape' && showPlaybackDetails.value && !document.fullscreenElement) {
+    showPlaybackDetails.value = false
+    playbackDetailsToggle.value?.focus()
+    return
+  }
   if (!native.value || event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('button,input,select,textarea')) return
   const command = { Space:'pause', KeyM:'mute', KeyF:'fullscreen', ArrowLeft:'relative', ArrowRight:'relative' }[event.code]
   if (!command) return
   event.preventDefault()
+  if (command === 'fullscreen') return fullscreen()
   control(command,command==='relative' ? event.code==='ArrowLeft' ? -10 : 10 : undefined)
 }
 function tracks(type) { return stats.value.tracks?.filter(track=>track.type===type) || [] }
@@ -37,18 +126,20 @@ function advance() {
 }
 let disposed = false
 let switching = false
-let lastTime = 0
+let lastTime: number | undefined
 let poll
 const peek = ref(null)
 let timer
-let version = 0
+let previewRequest: AbortController | undefined
 function hidePreview() {
   clearTimeout(timer)
-  version++
+  previewRequest?.abort()
+  previewRequest = undefined
   peek.value = null
 }
 function preview(event) {
   if (item.remote) return
+  if (event.buttons) return hidePreview()
   const bar = event.target.closest('.seek, .art-control-progress, .art-progress')
   const duration = native.value ? stats.value.duration : player?.duration
   if (!bar || !duration) return hidePreview()
@@ -56,41 +147,96 @@ function preview(event) {
   const time = Math.min(Math.floor(duration-0.01), Math.max(0, Math.floor((event.clientX-rect.left)/rect.width*duration)))
   if (time < 0 || peek.value?.time === time) return
   hidePreview()
-  const currentVersion = version
+  const request = previewRequest = new AbortController()
   peek.value = {time, x:Math.max(94,Math.min(innerWidth-94,event.clientX)), y:rect.top<132 ? rect.bottom+10 : rect.top-126}
   timer = setTimeout(async () => {
     try {
-      const {image} = await invoke('preview',{id:item.id,time})
-      if (currentVersion === version) peek.value.image = image
+      const {image} = await invokeBackground('preview',{id:item.id,time},request.signal)
+      if (!request.signal.aborted && peek.value) peek.value.image = image
     } catch { /* The timestamp remains available when no frame can be decoded. */ }
+    finally { if (previewRequest === request) previewRequest = undefined }
   },140)
 }
 const failure = ref('')
-let player: Artplayer
+let player: Artplayer | null = null
 let saved = 0
 let subtitleUrl = ''
 function subtitle(event) {
   const file = event.target.files[0]
-  if (!file) return
+  if (!file || !player) return
   URL.revokeObjectURL(subtitleUrl)
   subtitleUrl = URL.createObjectURL(file)
   player.subtitle.switch(subtitleUrl, { type: file.name.split('.').pop().toLowerCase(), escape: true })
 }
-async function launch() {
+async function launch(inWindow = false) {
   if (disposed || switching) return
+  if (native.value && embedded.value === inWindow) return
+  hidePreview()
   switching = true
-  player?.pause()
+  openingMpv.value = true
   try {
-    const opened = await invoke('native',{ id:item.id, time:lastTime || (preferences.resume ? item.time || 0 : 0),
-      speed:preferences.speed, audio:item.audioTrack, subtitle:item.subtitleTrack })
+    if (native.value && canDetach && surfaceOpen && videoSurface) {
+      const wasEmbedded = embedded.value
+      try {
+        if (inWindow) {
+          embedded.value = true
+          await nextTick()
+          if (disposed) return
+        }
+        await videoSurface.place(inWindow ? regionBounds() : undefined, !inWindow)
+        if (disposed) return
+        embedded.value = inWindow
+        watchVideoRegion()
+      } catch (cause) {
+        embedded.value = wasEmbedded
+        failure.value = cause.message
+      }
+      return
+    }
+    let previous
+    if (native.value) {
+      const status = await invoke('status',{})
+      if (disposed) return
+      if (status.session === stats.value.session) previous = status
+    }
+    let windowHandle
+    let socketPath
+    if ((inWindow || canDetach) && videoSurface) {
+      if (inWindow) {
+        embedded.value = true
+        await nextTick()
+        if (disposed) return
+      }
+      surfaceOpen = true
+      const surface = await videoSurface.open(inWindow ? regionBounds() : undefined, !inWindow)
+      if (disposed) return
+      windowHandle = surface.handle
+      socketPath = surface.socketPath
+      reuseSurface = surface.reusable
+      if (!windowHandle && !socketPath) throw Error('无法打开 MPV 播放区域')
+      if (inWindow) watchVideoRegion()
+    }
+    if (player && player.video.readyState >= HTMLMediaElement.HAVE_METADATA) lastTime = player.currentTime
+    player?.pause()
+    const time = previous?.time ?? lastTime ?? (preferences.resume ? item.time || 0 : 0)
+    const opened = await invoke('native',{ id:item.id, time,
+      speed:previous?.speed ?? preferences.speed,
+      audio:Number.isInteger(previous?.audio) ? previous.audio : item.audioTrack,
+      subtitle:previous?.subtitle === false ? 0 : Number.isInteger(previous?.subtitle) ? previous.subtitle : item.subtitleTrack,
+      windowHandle, socketPath, reuseSurface, paused:previous?.paused,
+      volume:previous?.volume == null ? undefined : Math.min(100,previous.volume), mute:previous?.mute })
     if (disposed) return control('stop',undefined,opened.session)
+    clearInterval(poll)
+    if (!inWindow && !socketPath) closeVideoRegion()
     stats.value = opened
     native.value = true
+    player?.destroy(true)
+    player = null
     failure.value = ''
     poll = setInterval(async () => {
       try {
         const status = await invoke('status',{})
-        if (disposed) return
+        if (disposed || switching || stats.value.session !== opened.session) return
         if (status.session === opened.session) {
           stats.value = status
           item.time=status.time
@@ -99,49 +245,78 @@ async function launch() {
         if (!status.running || status.session !== opened.session) {
           clearInterval(poll)
           native.value=false
+          closeVideoRegion()
           if (status.ended && preferences.advance && queue.value.indexOf(item)<queue.value.length-1) advance()
           else if (status.error) failure.value=status.error
           else if (!disposed) current.value=null
         }
-      } catch { clearInterval(poll); native.value=false; failure.value='无法获取 MPV 播放状态' }
+      } catch {
+        if (switching || stats.value.session !== opened.session) return
+        clearInterval(poll)
+        native.value=false
+        closeVideoRegion()
+        failure.value='无法获取 MPV 播放状态'
+      }
     }, 500)
-  } catch(cause) { failure.value=cause.message }
-  finally { switching=false }
+  } catch(cause) {
+    if (inWindow || canDetach) closeVideoRegion()
+    failure.value=cause.message
+  }
+  finally {
+    openingMpv.value = false
+    switching = false
+  }
 }
-async function recover(probe = false) {
-  if (switching || disposed || native.value) return
+async function recover() {
+  if (!player || switching || disposed || native.value) return
   switching = true
   try {
     const old = player.video.src
     const url = await refreshUrl(item)
     if (disposed) return
     if (old !== url) {
-      lastTime = player.currentTime || lastTime
+      if (player.video.readyState >= HTMLMediaElement.HAVE_METADATA) lastTime = player.currentTime
       player.destroy(true)
       mountPlayer()
-    } else if (probe === true) return
-    else if (preferences.engine === 'auto') {
-      switching = false
-      await launch()
-    } else failure.value = '内置播放器无法解码此文件，请使用 MPV'
+      return
+    }
+    const code = player.video.error?.code
+    if (code === MediaError.MEDIA_ERR_NETWORK) failure.value = '无法读取视频，请检查媒体来源'
+    if (triedMpvFallback.value ||
+      (code !== MediaError.MEDIA_ERR_DECODE && code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED)) return
+    triedMpvFallback.value = true
+    switching = false
+    await launch()
   } catch (cause) { failure.value = cause.message }
   finally { switching=false }
 }
 const health = setInterval(() => {
-  if (player && !native.value && !player.video.paused) recover(true)
+  if (player && !native.value && !player.video.paused) recover()
 }, 5000)
 onMounted(async () => {
   window.addEventListener("keydown",keydown)
+  document.addEventListener('fullscreenchange', fullscreenChanged)
+  const available = await videoSurface?.available().catch(()=>null)
+  canEmbed.value = Boolean(available?.supported)
+  canDetach = Boolean(available?.canDetach)
+  if (disposed) return
+  if (preferences.engine === 'mpv') return launch()
+  if (canEmbed.value) {
+    await launch(true)
+    if (disposed || native.value) return
+    triedMpvFallback.value = true
+    canDetach = false
+    return launch()
+  }
+  if (item.useMpv) return launch()
   try {
     await refreshUrl(item)
     if (disposed) return
-    if (preferences.engine === 'mpv' || item.useMpv ||
-      (preferences.engine === 'auto' && /\.(mkv|avi|wmv|ts|m2ts|mpg|flv|mpeg)$/i.test(item.name))) return launch()
     mountPlayer()
   } catch (cause) { failure.value=cause.message }
 })
 function mountPlayer() {
-  player = new Artplayer({
+  const art = player = new Artplayer({
   id: 'artPlayer',
   container: '#artPlayer',
   url: item.url,
@@ -166,28 +341,30 @@ function mountPlayer() {
     lang: 'zh-cn', playsInline: true, autoplay: true,
     moreVideoAttr: { crossOrigin: 'anonymous' }
   })
-  player.once('video:loadedmetadata', () => {
-    const from = lastTime || (preferences.resume ? item.time : 0)
-    if (from && from < player.duration) player.currentTime = from
-    player.playbackRate = preferences.speed
+  art.once('video:loadedmetadata', () => {
+    const from = lastTime ?? (preferences.resume ? item.time : 0)
+    if (from && from < art.duration) art.currentTime = from
+    art.playbackRate = preferences.speed
   })
-  player.on('video:timeupdate', () => {
-    if (player.currentTime > 0) lastTime = player.currentTime
-    if (Date.now() - saved > 5000) { remember(item, player.video); saved = Date.now() }
+  art.on('video:timeupdate', () => {
+    if (art.video.readyState >= HTMLMediaElement.HAVE_METADATA) lastTime = art.currentTime
+    if (Date.now() - saved > 5000) { remember(item, art.video); saved = Date.now() }
   })
-  player.on('video:pause', () => remember(item, player.video))
-  player.on('video:ended', () => {
-    remember(item, player.video)
+  art.on('video:pause', () => remember(item, art.video))
+  art.on('video:ended', () => {
+    remember(item, art.video)
     if (preferences.advance && queue.value.indexOf(item) < queue.value.length - 1) advance()
   })
-  player.on('video:error', recover)
+  art.on('video:error', recover)
 }
 onBeforeUnmount(() => {
   window.removeEventListener("keydown",keydown)
+  document.removeEventListener('fullscreenchange', fullscreenChanged)
   hidePreview()
   clearInterval(nextTimer)
   disposed=true
-  if (native.value) void control('stop')
+  if (native.value && !reuseSurface) void control('stop')
+  closeVideoRegion()
   if (item.drive) void invoke('release',{id:item.id}).catch(()=>{})
   clearInterval(poll)
   clearInterval(health)
@@ -201,9 +378,16 @@ onBeforeUnmount(() => {
     <div v-if="peek" class="seek-preview" :style="{left:peek.x+'px',top:peek.y+'px'}">
       <img v-if="peek.image" :src="peek.image" alt=""/><time>{{clock(peek.time)}}</time>
     </div>
-    <header><button title="返回" @click="current = null"><ChevronLeft/></button>
-      <strong>{{ item.name }}</strong>
-      <button v-if="!native" @click="launch">MPV</button>
+    <header><button type="button" title="返回" aria-label="返回" @click="current = null"><ChevronLeft/></button>
+      <strong :title="item.name">{{ item.name }}</strong>
+      <button v-if="!native || embedded" class="window-action" type="button" data-action="open-external"
+        title="在独立窗口打开" aria-label="在独立窗口打开" :disabled="openingMpv" @click="launch()">
+        <ExternalLink/><span>独立窗口</span>
+      </button>
+      <button v-else-if="canEmbed" class="window-action" type="button" data-action="open-in-window"
+        title="切回本窗口" aria-label="切回本窗口" :disabled="openingMpv" @click="launch(true)">
+        <PanelTop/><span>切回本窗口</span>
+      </button>
       <label v-if="!native" title="加载字幕"><Captions/><input hidden type="file" accept=".vtt,.srt,.ass" @change="subtitle"/></label>
       <button v-if="queue.length > 1" title="上一个" @click="step(-1)"><SkipBack/></button>
       <button v-if="queue.length > 1" title="下一个" @click="step(1)"><SkipForward/></button>
@@ -213,44 +397,59 @@ onBeforeUnmount(() => {
       <button @click="step(1)"><SkipForward :size="16"/>下一集（{{countdown}}）</button>
       <button @click="current=null">取消</button>
     </section>
-    <section v-if="native" class="native">
-      <div>
-        <h2>{{ item.title }}</h2>
-        <p>MPV · {{ stats.decoder === 'd3d11va' ? 'D3D11 硬件解码' : stats.decoder === 'videotoolbox' ? 'VideoToolbox 硬件解码' : stats.decoder && stats.decoder !== 'no' ? stats.decoder : stats.width ? '软件解码' : '正在打开' }}</p>
-        <p v-if="stats.width">{{ stats.width }} × {{ stats.height }} · {{ stats.format }} · {{ Math.round(stats.fps*100)/100 || '–' }} fps</p>
-        <input class="seek" aria-label="播放进度" type="range" min="0" :max="stats.duration" :value="stats.time" @change="control('seek',Number($event.target.value))"/>
-        <footer>
+    <div v-if="embedded" ref="videoRegion" class="video-region"/>
+    <div v-if="failure" class="playback-error" role="alert">{{ failure }}</div>
+    <template v-if="native">
+      <p v-if="!embedded" class="native-window-message" role="status">
+        {{ triedMpvFallback ? '本窗口无法播放此视频，画面已切换到独立的 MPV 窗口。' : '请切换到独立的 MPV 窗口观看视频。' }}
+      </p>
+      <footer class="native" aria-label="播放控制">
+        <div v-show="!showPlaybackDetails" class="native-primary">
+          <button type="button" :title="stats.paused ? '播放' : '暂停'" @click="control('pause')"><Play v-if="stats.paused"/><Pause v-else/></button>
+          <input class="seek" aria-label="播放进度" type="range" min="0" :max="duration || 1" step="0.1"
+            :value="position" :aria-valuetext="timelineText" :disabled="!duration"
+            :style="{ '--played': duration ? position / duration * 100 + '%' : '0%' }"
+            @input="seekDraft = $event.target.valueAsNumber" @change="seek" @pointercancel="seekDraft = null"/>
+          <span class="playback-time">
+            <span v-if="stats.buffering" role="status">缓冲中</span>
+            <template v-else>{{ clock(position) }}<span class="duration"> / {{ clock(duration) }}</span></template>
+          </span>
+          <button type="button" :title="stats.mute ? '取消静音' : '静音'" @click="control('mute')"><VolumeX v-if="stats.mute"/><Volume2 v-else/></button>
+          <select class="playback-speed" aria-label="倍速" title="倍速" :value="speed" @change="control('speed',Number($event.target.value))">
+            <option v-for="rate in rates" :key="rate" :value="rate">{{ rate }}×</option>
+          </select>
+          <button type="button" :title="isFullscreen ? '退出全屏' : '全屏'" @click="fullscreen">
+            <Minimize v-if="isFullscreen"/><Maximize v-else/>
+          </button>
+        </div>
+        <div v-show="showPlaybackDetails" id="native-playback-details" class="native-details">
           <button title="后退 10 秒" @click="control('relative',-10)"><RotateCcw :size="18"/></button>
-          <button :title="stats.paused?'播放':'暂停'" @click="control('pause')"><Play v-if="stats.paused"/><Pause v-else/></button>
           <button title="前进 10 秒" @click="control('relative',10)"><RotateCw :size="18"/></button>
-          {{ clock(stats.time) }} / {{ clock(stats.duration) }}
-          <button title="全屏" @click="control('fullscreen')"><Maximize/></button></footer>
-        <div class="native-controls">
-          <label>倍速<select aria-label="倍速" :value="stats.speed" @change="control('speed',Number($event.target.value))">
-            <option v-for="rate in [0.5,0.75,1,1.25,1.5,1.75,2,3]" :value="rate">{{rate}}×</option>
-          </select></label>
-          <label><button :title="stats.mute?'取消静音':'静音'" @click="control('mute')"><VolumeX v-if="stats.mute"/><Volume2 v-else/></button>
-            <input aria-label="音量" type="range" min="0" max="100" :value="stats.volume" @change="control('volume',Number($event.target.value))"/>
-          </label>
+          <label>音量<input aria-label="音量" type="range" min="0" max="100" :value="stats.volume" @change="control('volume',Number($event.target.value))"/></label>
           <label v-if="tracks('audio').length">音轨<select aria-label="音轨" :value="stats.audio" @change="control('audio',Number($event.target.value))">
-            <option v-for="track in tracks('audio')" :value="track.id">{{trackLabel(track)}}</option>
+            <option v-for="track in tracks('audio')" :key="track.id" :value="track.id">{{trackLabel(track)}}</option>
           </select></label>
           <label v-if="tracks('sub').length">字幕<select aria-label="字幕" :value="stats.subtitle || 0" @change="control('subtitle',Number($event.target.value))">
-            <option :value="0">关闭</option><option v-for="track in tracks('sub')" :value="track.id">{{trackLabel(track)}}</option>
+            <option :value="0">关闭</option><option v-for="track in tracks('sub')" :key="track.id" :value="track.id">{{trackLabel(track)}}</option>
           </select></label>
           <template v-if="stats.subtitle">
             <label>字幕延迟（秒）<input aria-label="字幕延迟" type="number" min="-600" max="600" step="0.1" :value="stats.delay" @change="control('delay',Number($event.target.value))"/></label>
             <label>字幕大小<select aria-label="字幕大小" :value="stats.scale" @change="control('scale',Number($event.target.value))">
-              <option v-for="rate in [0.5,0.75,1,1.2,1.5,2]" :value="rate">{{Math.round(rate*100)}}%</option>
+              <option v-for="rate in [0.5,0.75,1,1.2,1.5,2]" :key="rate" :value="rate">{{Math.round(rate*100)}}%</option>
             </select></label>
           </template>
+          <span>{{ decoderLabel() }}</span>
+          <span v-if="stats.width">{{ stats.width }} × {{ stats.height }} · {{ stats.format }} · {{ Math.round(stats.fps*100)/100 || '–' }} fps</span>
+          <span v-if="item.remote && stats.cached!=null">{{stats.buffering?'正在缓冲':'已缓冲'}} {{Math.max(0,stats.cached).toFixed(1)}} 秒</span>
+          <span>解码丢帧 {{ stats.decodeDropped ?? '–' }} · 显示丢帧 {{ stats.dropped ?? '–' }}</span>
         </div>
-        <p v-if="item.remote && stats.cached!=null" role="status">{{stats.buffering?'正在缓冲':'已缓冲'}} {{Math.max(0,stats.cached).toFixed(1)}} 秒</p>
-        <p>解码丢帧 {{ stats.decodeDropped ?? '–' }} · 显示丢帧 {{ stats.dropped ?? '–' }}</p>
-      </div>
-    </section>
-    <div v-if="failure" role="alert">{{ failure }}</div>
-    <div v-show="!native" id="artPlayer"/>
+        <button ref="playbackDetailsToggle" type="button" :title="showPlaybackDetails ? '返回播放控制' : '更多播放设置'"
+          :aria-expanded="showPlaybackDetails" aria-controls="native-playback-details" @click="showPlaybackDetails = !showPlaybackDetails">
+          <ChevronLeft v-if="showPlaybackDetails"/><Ellipsis v-else/>
+        </button>
+      </footer>
+    </template>
+    <div v-show="!native && !embedded" id="artPlayer"/>
   </div>
 </template>
 <style scoped>
@@ -261,19 +460,143 @@ onBeforeUnmount(() => {
 .seek-preview{position:fixed;z-index:20000;transform:translateX(-50%);pointer-events:none;display:grid;justify-items:center;background:#121514;color:white;box-shadow:0 3px 16px #0005;border-radius:7px;overflow:hidden;font-variant-numeric:tabular-nums}
 .seek-preview img{width:174px;height:92px;object-fit:contain}
 .seek-preview time{padding:3px 10px;font-size:12px}
-.native{flex:1;display:grid;place-items:center;background:var(--background);color:var(--foreground)}
-.native{min-height:0;overflow:auto}
-.native>div{padding:20px 0;width:min(540px,90%);overflow-wrap:anywhere}
-.native input{width:100%;accent-color:var(--player-green)}
-.native-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px 20px;border-top:1px solid var(--color-border-2);padding:18px 0 8px;margin-top:18px}
-.native-controls label{display:flex;align-items:center;gap:12px;white-space:nowrap;font-size:14px;min-width:0}
-.native-controls select,.native-controls input[type=number]{width:100%;min-width:0;background:var(--color-bg-2);color:inherit;border-radius:6px;border:1px solid var(--color-border-2);padding:7px}
-.native button:hover{color:var(--player-green)}
-.native footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
-.native footer button:last-child{margin-left:auto}
-.native p{color:var(--muted-foreground);font-size:14px}
-.video{display:flex;flex-direction:column;background:#000}
-header{display:flex;gap:12px;align-items:center;height:42px;background:#181818;padding:0 12px;flex:none}
+.native-window-message {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 12px;
+  color: #ccc;
+  text-align: center;
+}
+.video-region { min-height: 0; flex: 1; background: #000; }
+.playback-error {
+  flex: none;
+  padding: 8px 12px;
+  background: #34201c;
+  color: #ffd1c3;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.native, .native-primary, .native-details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.native {
+  flex: none;
+  box-sizing: border-box;
+  height: 46px;
+  padding: 0 8px;
+  background: var(--video-controls-bg);
+  color: var(--video-controls-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.native-primary, .native-details { flex: 1; min-width: 0; height: 100%; }
+.native-details {
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  padding-inline: 3px;
+  overscroll-behavior-x: contain;
+}
+.native-details > * { flex-shrink: 0; }
+.native-details label { display: flex; align-items: center; gap: 5px; }
+.native-details > span { color: var(--video-controls-muted); }
+.native button, header button, header label {
+  display: grid;
+  flex: 0 0 30px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+}
+.native button:hover, header button:hover, header label:hover {
+  background: var(--video-controls-hover);
+}
+#app .video :is(button, select, input):focus-visible {
+  outline-color: var(--video-controls-accent);
+  outline-offset: -1px;
+}
+.native svg, header svg { width: 18px; height: 18px; }
+.native input[type=range] { width: 78px; accent-color: var(--video-controls-accent); }
+.native .seek {
+  appearance: none;
+  flex: 1;
+  min-width: 32px;
+  height: 30px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.native .seek:disabled { opacity: .5; cursor: default; }
+.seek::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    var(--video-controls-accent) var(--played), #65656b var(--played));
+}
+.seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--video-controls-accent);
+}
+.playback-time .duration { color: var(--video-controls-muted); }
+.native select, .native input[type=number] {
+  max-width: 12em;
+  min-height: 28px;
+  border-radius: 6px;
+  border: 1px solid #626267;
+  background: #2a2a2e;
+  color: var(--video-controls-text);
+  font: inherit;
+  padding: 2px 4px;
+}
+.native select { cursor: pointer; }
+.native select option { background: #2a2a2e; color: var(--video-controls-text); }
+.native input[type=number] { width: 5em; }
+.video {
+  --video-controls-bg: #18181a;
+  --video-controls-text: #f4f4f5;
+  --video-controls-muted: #b5b5b9;
+  --video-controls-hover: #343438;
+  --video-controls-accent: #63dfad;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: var(--video-controls-text);
+  color-scheme: dark;
+}
+header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 42px;
+  background: var(--video-controls-bg);
+  padding: 0 8px;
+  flex: none;
+}
+header strong { min-width: 0; }
+header .window-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .native, .native-primary, .native-details { gap: 4px; }
+  .native { font-size: 12px; }
+}
+@media (max-width: 320px) {
+  header .window-action span, .playback-time .duration { display: none; }
+}
 strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 label{cursor:pointer}
 #artPlayer{flex:1;min-height:0;width:100%}

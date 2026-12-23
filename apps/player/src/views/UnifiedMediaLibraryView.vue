@@ -11,7 +11,8 @@ import { cloud, sync, checkSources, revision, metadata, preferences, configure, 
 import SourceEmptyState from '../components/SourceEmptyState.vue'
 import UnifiedMediaRow from '../components/UnifiedMediaRow.vue'
 import MusicLibraryBrowser from '../layout/music/MusicLibraryBrowser.vue'
-const PageVideo = defineAsyncComponent(() => import('../layout/PageVideo.vue'))
+const loadVideoPage = () => import('../layout/PageVideo.vue')
+const PageVideo = defineAsyncComponent(loadVideoPage)
 const PageMusic = defineAsyncComponent(() => import('../layout/PageMusic.vue'))
 
 const sidebarCollapsed = ref(innerWidth < 700)
@@ -27,7 +28,7 @@ const settings = ref<HTMLDialogElement>()
 function showDetail(item) {
   detail.value = item
   season.value = item.episode?.season ?? 1
-  metadata(item).catch(()=>{ item.failed = true })
+  metadata(item).catch(cause=>{ if (cause.code !== 'APP_ACTION_CANCELED') item.failed = true })
 }
 const episodes = computed(() => seriesQueue(detail.value,videos.value))
 const seasons = computed(() => [...new Set(episodes.value.map(v=>v.episode.season))])
@@ -105,17 +106,32 @@ async function add(kind) {
 const compact = matchMedia('(max-width: 700px)')
 function resize() { sidebarCollapsed.value = compact.matches }
 let watcher, syncTimer
+let preparePlayback: number | undefined
+let disposed = false
 const syncWhenOnline=()=>void sync()
 onMounted(async () => {
   compact.addEventListener('change', resize)
   watcher=setInterval(()=>{ if(!detail.value && roots.value.length) checkSources() },3000)
   await load()
+  if (disposed) return
+  preparePlayback = window.requestIdleCallback(() => {
+    void loadVideoPage().catch(()=>{})
+    void window.mossApp.videoSurface?.prepare?.().catch(()=>{})
+  }, { timeout:750 })
   await sync('status')
+  if (disposed) return
   void sync()
   syncTimer=setInterval(syncWhenOnline,60000)
   window.addEventListener('online',syncWhenOnline)
 })
-onBeforeUnmount(() => { clearInterval(watcher); clearInterval(syncTimer); window.removeEventListener("online",syncWhenOnline); compact.removeEventListener('change', resize) })
+onBeforeUnmount(() => {
+  disposed = true
+  clearInterval(watcher)
+  clearInterval(syncTimer)
+  if (preparePlayback !== undefined) window.cancelIdleCallback(preparePlayback)
+  window.removeEventListener('online',syncWhenOnline)
+  compact.removeEventListener('change', resize)
+})
 </script>
 
 <template>
@@ -189,8 +205,9 @@ onBeforeUnmount(() => { clearInterval(watcher); clearInterval(syncTimer); window
     </dialog>
     <dialog ref="settings" class="local-picker prefs">
       <h2>播放设置</h2>
-      <label>视频内核<select :value="preferences.engine" @change="configure('engine',$event.target.value)">
-        <option value="auto">自动选择</option><option value="mpv">MPV 窗口</option><option value="web">内置播放器</option>
+      <label>视频播放方式<select :value="preferences.engine === 'mpv' ? 'mpv' : 'web'" @change="configure('engine',$event.target.value)">
+        <option value="web">优先本窗口（不兼容时打开 MPV）</option>
+        <option value="mpv">独立 MPV 窗口</option>
       </select></label>
       <label>播放速度<select :value="preferences.speed" @change="configure('speed',Number($event.target.value))">
         <option v-for="x in [0.5,0.75,1,1.25,1.5,2]" :value="x">{{x}}×</option>
@@ -239,7 +256,7 @@ onBeforeUnmount(() => { clearInterval(watcher); clearInterval(syncTimer); window
         <p class="episodes" v-if="seasons.length>1"><button v-for="n in seasons" :key="n" :class="{chosen:n===season}" @click="season=n">第 {{n}} 季</button></p>
         <p v-if="episodes.length>1" class="episodes"><button v-for="ep in seasonEpisodes" :key="ep.id" :title="ep.name" :class="{chosen:ep===detail}" @click="showDetail(ep)">{{ep.episode.number}}</button></p>
         <p></p>
-        <button class="start" @click="play(detail)"><Play :size="18" fill="currentColor"/>{{ preferences.resume && detail.time ? '继续观看 ' + clock(detail.time) : '播放' }}</button>
+        <button class="start" @click="play(detail)"><Play :size="18" fill="currentColor"/>{{ preferences.resume && detail.time ? '继续观看 ' + clock(detail.time) : '播放' }}<template v-if="preferences.engine === 'mpv'">（独立 MPV 窗口）</template><template v-else-if="detail.useMpv">（MPV）</template></button>
         <button :title="detail.favorite ? '取消收藏' : '收藏'" @click="favorite(detail)"><Heart :fill="detail.favorite ? 'var(--player-green)' : 'none'"/></button>
       </div>
     </section>

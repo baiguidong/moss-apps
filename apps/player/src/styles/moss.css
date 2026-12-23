@@ -40,7 +40,7 @@ body[arco-theme=dark] {
 #app .sidebar-search,#app .music-search,#app .local-picker input:not([type=checkbox]),#app .prefs select{background:var(--color-bg-1);color:var(--color-text-1);border:1px solid var(--color-border-2);border-radius:7px}
 #app .unified-toolbar .round-button{background:transparent;border-color:transparent}
 #app .unified-toolbar .round-button:last-child,#app .music-list-actions .primary,#app .source-empty-state button,#app .detail .start,#app .prefs button{background:var(--player-fill);color:white;border-radius:7px}
-#app .music-browser,#app .music-results,#app .music-browser-toolbar,#app .local-picker,#app .native{color:var(--color-text-1);background:var(--color-bg-1)}
+#app .music-browser,#app .music-results,#app .music-browser-toolbar,#app .local-picker{color:var(--color-text-1);background:var(--color-bg-1)}
 #app .music-browser-toolbar nav button{border-radius:7px}
 #app .local-picker{border:1px solid var(--color-border-2);border-radius:12px;box-shadow:0 12px 44px #0002}
 #app .local-picker button:hover{background:var(--color-fill-2);color:var(--color-text-1)}
@@ -50,7 +50,6 @@ body[arco-theme=dark] {
 #app .source-empty-state p{font-size:14px}
 #app .media-card .artwork,#app .song-cover,#app .music-art{background:var(--color-fill-1);border-radius:8px}
 #app .artwork progress{accent-color:var(--player-green)}
-#app .native p{color:var(--color-text-3)}
 #app .notice{color:var(--destructive,#cf493f)}
 #app :focus-visible{outline:2px solid var(--player-green);outline-offset:2px}
 #app .music-browser-toolbar{flex-wrap:wrap;height:auto;gap:8px;padding-block:10px}

@@ -23,7 +23,8 @@ export function createPreviews(dir, checked, canReadCover) {
   let bytes = 0
   const slots = [Promise.resolve(),Promise.resolve()]
   let slot = 0
-  async function render(id, time) {
+  async function render(id, time, signal) {
+    signal?.throwIfAborted()
     const item = await checked(id)
     if (!item.mime.startsWith('video/')) throw Error('需要视频文件')
     const cover = time == null && canReadCover(item) && await artwork(item.path)
@@ -36,17 +37,18 @@ export function createPreviews(dir, checked, canReadCover) {
       cache.set(key,result)
       return result
     }
-    const bin = await executable(dir,'ffmpeg')
+    const bin = await executable(dir,'ffmpeg',signal)
     async function frame(input, seek) {
       const args = ['-v','error','-nostdin','-threads','2','-protocol_whitelist','file,pipe']
       if (seek) args.push('-ss',String(seek))
       args.push('-i',input,'-map','0:v:0','-frames:v','1','-an','-vf',
         'scale=480:720:force_original_aspect_ratio=decrease','-q:v','4','-f','image2pipe','-c:v','mjpeg','pipe:1')
-      const {stdout} = await run(bin,args,{encoding:'buffer',windowsHide:true,timeout:8000,maxBuffer:310000})
+      const {stdout} = await run(bin,args,{signal,encoding:'buffer',windowsHide:true,timeout:8000,maxBuffer:310000})
       if (!stdout.length) throw Error('视频没有可用画面')
       return 'data:image/jpeg;base64,' + stdout.toString('base64')
     }
     const image = await frame(file,cover ? 0 : time ?? 5).catch(async error=>{
+      signal?.throwIfAborted()
       if (time != null) throw error
       return frame(item.path,0)
     })
@@ -61,13 +63,13 @@ export function createPreviews(dir, checked, canReadCover) {
     }
     return output
   }
-  return ({id,time}) => {
+  return ({id,time}, signal) => {
     const request = id + '/' + time
-    if (active.has(request)) return active.get(request)
+    if (!signal && active.has(request)) return active.get(request)
     const i = slot++ % slots.length
-    const result = slots[i].then(()=>render(id,time)).finally(()=>active.delete(request))
-    active.set(request,result)
+    const result = slots[i].then(()=>render(id,time,signal))
+    if (!signal) active.set(request,result)
     slots[i] = result.catch(()=>{})
-    return result
+    return signal ? result : result.finally(()=>active.delete(request))
   }
 }

@@ -650,7 +650,7 @@
     },
     "apps/player": {
       "name": "@moss/player-app",
-      "version": "1.0.0",
+      "version": "1.0.3",
       "dependencies": {
         "@arco-design/web-vue": "2.55.1",
         "@moss/app-sdk": "workspace:*",

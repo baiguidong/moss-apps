@@ -10,7 +10,7 @@ export const queue = ref([])
 export const videos = computed(() => items.value.filter(item => item.kind === 'video'))
 export const songs = computed(() => items.value.filter(item => item.kind === 'audio'))
 
-export const preferences = reactive({ engine:'mpv', resume:true, advance:true, speed:1, effect:'flat', visual:'particleStage', playlists:[] })
+export const preferences = reactive({ engine:'web', resume:true, advance:true, speed:1, effect:'flat', visual:'particleStage', playlists:[] })
 export async function configure(key, value) {
   try {
     await invoke('preferences',{ [key]:JSON.parse(JSON.stringify(value)) })
@@ -27,15 +27,35 @@ export async function refreshUrl(item) {
 export async function metadata(item) {
   if (item.remote) return null
   if (item.info) return item.info
-  const info = await invoke('inspect',{id:item.id})
+  const info = await invokeBackground('inspect',{id:item.id})
   item.info = info
   for (const key of ['title','artist','album','duration','cover']) if (info[key]) item[key]=info[key]
   return info
 }
-export async function invoke(action, input) {
-  const response = await window.mossApp.actions.invoke('library.' + action, input, { timeoutMs: 300000 })
-  if (!response.ok) throw new Error(response.error.message)
+export async function invoke(action, input, requestId) {
+  const response = await window.mossApp.actions.invoke('library.' + action, input, { timeoutMs: 300000, requestId })
+  if (!response.ok) throw Object.assign(new Error(response.error.message), { code:response.error.code })
   return response.result
+}
+const backgroundRequests = new Set()
+export async function invokeBackground(action, input, signal) {
+  signal?.throwIfAborted()
+  const requestId = crypto.randomUUID()
+  const cancel = () => window.mossApp.actions.cancel?.(requestId)?.catch(() => {})
+  backgroundRequests.add(requestId)
+  signal?.addEventListener('abort', cancel, { once:true })
+  try {
+    return await invoke(action,input,requestId)
+  } finally {
+    backgroundRequests.delete(requestId)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+function cancelBackgroundRequests() {
+  const { cancel } = window.mossApp.actions
+  if (!cancel) return
+  for (const requestId of backgroundRequests) void cancel(requestId).catch(()=>{})
+  backgroundRequests.clear()
 }
 export const revision = ref(0)
 let streamBase
@@ -73,7 +93,7 @@ export async function load(action = 'list', input = {}) {
     const currentList = items.value
     void (async () => {
       for (const song of songs.value) {
-        if (items.value !== currentList) return
+        if (items.value !== currentList || current.value?.kind === 'video') return
         await metadata(song).catch(()=>{})
       }
     })()
@@ -97,12 +117,15 @@ export function remember(item, media) {
   item.updated = Date.now()
 }
 export function play(item, group) {
+  if (item.kind === 'video') cancelBackgroundRequests()
   queue.value = group || (item.episode ? seriesQueue(item,videos.value) : item.kind === 'video' ? videos.value.filter(v=>!v.episode) : songs.value)
   current.value = item
 }
 export function step(delta) {
   const list = queue.value
-  current.value = list[(list.indexOf(current.value) + delta + list.length) % list.length]
+  const next = list[(list.indexOf(current.value) + delta + list.length) % list.length]
+  if (next?.kind === 'video') cancelBackgroundRequests()
+  current.value = next
 }
 export function clock(seconds) {
   if (!Number.isFinite(seconds)) return '–:–'

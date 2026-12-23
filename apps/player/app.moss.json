@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.player",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "displayName": "播放器",
   "description": "使用 MPV 播放本地、Moss 云盘和 WebDAV 音视频，支持断点续播和影视资料匹配。",
   "category": "creative",

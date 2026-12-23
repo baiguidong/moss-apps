@@ -174,7 +174,7 @@ export async function createLibrary(dir) {
         catalog.save(input.id,{article})
         return {article}
       }
-      case 'preview': return previews(input)
+      case 'preview': return previews(input,ctx.signal)
       case 'changes': {
         if (!dirty.size) return { changed:false, base:stream.base }
         const pendingRoots = [...dirty].filter(root=>data.roots.includes(root))
@@ -227,7 +227,7 @@ export async function createLibrary(dir) {
         const info = await stat(item.path)
         const lyric = item.mime.startsWith('audio/') ? await lstat(item.path.replace(/\.[^.]+$/,'.lrc')).catch(()=>null) : null
         const version = [info.ino,info.size,info.mtimeMs,lyric?.mtimeMs,lyric?.size].join('/')
-        return catalog.inspect(item,version,()=>inspect(dir,item))
+        return catalog.inspect(item,version,()=>inspect(dir,item,ctx.signal))
       }
       case 'pick': {
         const { paths } = await ctx.host.request('moss.local-files/v1', 'pick',

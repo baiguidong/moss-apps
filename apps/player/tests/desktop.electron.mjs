@@ -68,7 +68,7 @@ async function run() {
   const js = expression => view.webContents.executeJavaScript(expression, true)
   async function wait(expression) {
     for (let i = 0; i < 80; i++) {
-      if (await js('Boolean(' + expression + ')')) return
+      if (await js('Promise.resolve(' + expression + ').then(Boolean)')) return
       await new Promise(resolve => setTimeout(resolve, 150))
     }
     throw Error(expression + ' timed out ' + await js('document.body.innerText.slice(0,400)'))
@@ -130,9 +130,52 @@ async function run() {
     await new Promise(resolve=>setTimeout(resolve,150))
   }
   console.log('Library lookup, caption and MPV playback actions passed',cue)
+  const embeddedMpv = await js("window.mossApp.videoSurface?.available().then(result=>result.supported) ?? false")
   await click('.start')
+  if (embeddedMpv) {
+    await wait("document.querySelector('.video-region') && document.querySelector('.native .seek')?.valueAsNumber > .2")
+  } else {
+    await wait("document.querySelector('#artPlayer video')?.currentTime > .2")
+  }
+  await click('.video header [data-action="open-external"]')
   await wait("document.querySelector('.video .native input')?.valueAsNumber > .2")
-  console.log(await js("document.querySelector('.video .native').innerText"))
+  await wait("document.querySelector('.native-window-message')?.innerText.includes('独立的 MPV 窗口')")
+  const controls = () => js("document.querySelector('.native').getBoundingClientRect().height")
+  const controlsHeight = await controls()
+  if (controlsHeight > 48) throw Error('Playback controls occupy more than one row')
+  const speedColors = await js(`(() => {
+    const root = document.documentElement
+    const initialTheme = root.getAttribute('data-theme')
+    const colors = []
+    for (const theme of ['light', 'dark']) {
+      root.dataset.theme = theme
+      document.body.setAttribute('arco-theme', theme)
+      const select = document.querySelector('.native select[aria-label=倍速]')
+      for (const element of [select, select.options[0]]) {
+        const { color, backgroundColor, colorScheme } = getComputedStyle(element)
+        colors.push({color, backgroundColor, colorScheme})
+      }
+    }
+    if (initialTheme === null) root.removeAttribute('data-theme')
+    else root.dataset.theme = initialTheme
+    return colors
+  })()`)
+  for (const {color, backgroundColor, colorScheme} of speedColors) {
+    const luminance = css => css.match(/\d+/g).slice(0, 3).map(Number).reduce((value, byte, i) => {
+      const s = byte / 255
+      const linear = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+      return value + linear * [0.2126, 0.7152, 0.0722][i]
+    }, 0)
+    if (colorScheme !== 'dark' || (luminance(color) + 0.05) / (luminance(backgroundColor) + 0.05) < 4.5) {
+      throw Error('The speed menu does not have readable contrast')
+    }
+  }
+  if (await js("document.querySelector('.native-details').getBoundingClientRect().height")) throw Error('Playback details are visible by default')
+  await click('.native [title="更多播放设置"]')
+  await wait("document.querySelector('.native-details').getBoundingClientRect().height")
+  if (await controls() !== controlsHeight) throw Error('Playback details change the height of the control bar')
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { code:'Escape' }))")
+  await wait("document.activeElement?.title === '更多播放设置' && document.activeElement.getAttribute('aria-expanded') === 'false'")
   await click('.native [title="暂停"]')
   await wait("document.querySelector('.native [title=播放]')")
   await js("const speed=document.querySelector('.native select[aria-label=倍速]');speed.value='1.5';speed.dispatchEvent(new Event('change'))")
@@ -146,6 +189,10 @@ async function run() {
     const target=path.resolve(process.env.PLAYER_SHOTS)
     await fs.mkdir(target,{recursive:true})
     await fs.writeFile(path.join(target,'controls.png'),(await view.webContents.capturePage()).toPNG())
+  }
+  if (embeddedMpv) {
+    await click('.video header [data-action="open-in-window"]')
+    await wait("document.querySelector('.video-region') && document.querySelector('.native [title=播放]')")
   }
   await click('.native [title=播放]')
   await click('.video button')
@@ -202,13 +249,18 @@ async function run() {
     return original.call(this,method,input,context)
   }
   try {
+    await click('[title="播放设置"]')
+    await js("const engine=document.querySelector('.prefs select');engine.value='mpv';engine.dispatchEvent(new Event('change'))")
+    await wait("window.mossApp.actions.invoke('library.list',{}).then(r=>r.result.preferences.engine==='mpv')")
+    await click('.prefs button')
     await click('[title="Moss 云盘"]')
     await click('.drive .entry')
     await wait("document.querySelector('.drive .entry')?.innerText.includes('webm')")
     await click('.drive .entry')
     await wait("document.querySelector('.native .seek')?.valueAsNumber > .2")
-    await wait("document.querySelector('.native')?.innerText.includes('缓冲')")
-    console.log(await js("document.querySelector('.native').innerText"))
+    await click('.native [title="更多播放设置"]')
+    await wait("document.querySelector('.native-details')?.innerText.includes('缓冲')")
+    await click('.native [title="返回播放控制"]')
     await js("const seek=document.querySelector('.native .seek');seek.value='6';seek.dispatchEvent(new Event('change'))")
     await wait("document.querySelector('.native .seek')?.valueAsNumber>=6")
     await click('.video button')

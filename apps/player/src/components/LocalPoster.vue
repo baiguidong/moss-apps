@@ -1,18 +1,28 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
-import { invoke } from '../library.mjs'
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { current, invokeBackground } from '../library.mjs'
 const props = defineProps({ id: String })
 const target = ref()
 const image = ref('')
 let observer
+let visible = false
+let loading = false
+async function loadPoster() {
+  if (!visible || loading || image.value || current.value?.kind === 'video') return
+  loading = true
+  try {
+    const result = await invokeBackground('preview',{id:props.id})
+    image.value = result.image
+  } catch { /* Keep the existing film placeholder when a file is unavailable. */ }
+  finally { loading = false }
+}
+watch(current, () => { if (!current.value) void loadPoster() })
 onMounted(() => {
-  observer = new IntersectionObserver(async ([entry]) => {
+  observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return
     observer.disconnect()
-    try {
-      const result = await invoke('preview',{id:props.id})
-      image.value = result.image
-    } catch { /* Keep the existing film placeholder when a file is unavailable. */ }
+    visible = true
+    void loadPoster()
   })
   observer.observe(target.value)
 })

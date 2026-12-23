@@ -1,4 +1,4 @@
 {
   "type":"object","required":["id"],"additionalProperties":false,
-  "properties":{"id":{"type":"string"},"audio":{"type":"integer","minimum":0},"subtitle":{"type":"integer","minimum":0},"time":{"type":"number","minimum":0},"speed":{"type":"number","minimum":0.25,"maximum":4}}
+  "properties":{"id":{"type":"string"},"audio":{"type":"integer","minimum":0},"subtitle":{"type":"integer","minimum":0},"time":{"type":"number","minimum":0},"speed":{"type":"number","minimum":0.25,"maximum":4},"windowHandle":{"type":"integer","minimum":1,"maximum":4294967295},"socketPath":{"type":"string","pattern":"^/tmp/moss-player-[0-9a-f-]{36}/mpv\\.sock$"},"reuseSurface":{"type":"boolean"},"paused":{"type":"boolean"},"volume":{"type":"number","minimum":0,"maximum":100},"mute":{"type":"boolean"}}
 }

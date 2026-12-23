@@ -1,6 +1,6 @@
 {
   "name": "@moss/player-app",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "type": "module",
   "private": true,
   "license": "GPL-3.0-only",
