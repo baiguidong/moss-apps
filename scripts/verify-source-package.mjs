@@ -8,7 +8,7 @@ import { copySourceTree, validateSourcePackage, sourcePath, runtimeFileList, res
 import { validateAppPackage, DEFAULT_PACKAGE_LIMITS } from '../vendor/moss-core/packages/app-runtime/src/packages/index.mjs'
 import { verifyPackageRuntime } from '../vendor/moss-core/packages/app-runtime/src/packages/verify-runtime.mjs'
 import { repoRoot, selectApps, optionValue, sha256Hex } from './lib.mjs'
-import { run } from './source-package.mjs'
+import { run, runAppBuild } from './source-package.mjs'
 
 async function stageSharedSdk(workspace) {
   const coreRoot = path.join(repoRoot, 'vendor/moss-core')
@@ -81,7 +81,11 @@ export async function verifySourceArchive(archive, { rebuild = false, requireSig
       await restoreSourceModes(workspace, source.descriptor)
       for (const phase of ['install', 'check', 'test', 'build']) {
         const command = source.descriptor.commands[phase]
-        if (command) run(command.argv[0], command.argv.slice(1), sourcePath(workspace, command.cwd))
+        if (!command) continue
+        const [executable, ...args] = command.argv
+        const cwd = sourcePath(workspace, command.cwd)
+        if (phase === 'build') runAppBuild(manifest.id, executable, args, cwd)
+        else run(executable, args, cwd)
       }
       const output = path.join(temp, 'rebuilt'), app = sourcePath(workspace, source.descriptor.appRoot)
       await fs.mkdir(output)

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { createDeterministicZip, findExecutablePaths } from './archive.mjs'
 import os from 'node:os'
 import { verifySourceArchive } from './verify-source-package.mjs'
-import { exportAppSource, run } from './source-package.mjs'
+import { exportAppSource, run, runAppBuild } from './source-package.mjs'
 import { attachSourcePackage, validateSourcePackage, copySourceTree, sourceFileList } from '../vendor/moss-core/packages/app-runtime/src/packages/source.mjs'
 import { verifyPackageRuntime } from '../vendor/moss-core/packages/app-runtime/src/packages/verify-runtime.mjs'
 import {
@@ -111,7 +111,7 @@ async function packageApp(app, options) {
   run('bun', ['install', '--frozen-lockfile'], sourceRoot)
   for (const script of ['check', 'test']) if (spec.commands[script]) run('bun', ['run', script], builtApp)
   const crossPlatform = Boolean(platform && platform !== `${process.platform}-${process.arch}`)
-  if (spec.commands.build) run('bun', ['run', 'build'], builtApp)
+  if (spec.commands.build) runAppBuild(manifest.id, 'bun', ['run', 'build'], builtApp)
   const after = path.join(temporary, 'after')
   await copySourceTree(sourceRoot, after)
   if (sha256Hex(Buffer.from(JSON.stringify(await sourceFileList(after)))) !== sourceHash) throw new Error('Build or tests changed source inputs; regenerate and commit them before packaging')

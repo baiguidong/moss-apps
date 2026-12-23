@@ -42,7 +42,12 @@ export function focusedLock(original, workspaces) {
   return { lockfileVersion: original.lockfileVersion, configVersion: original.configVersion, workspaces: workspaceEntries, packages: Object.fromEntries([...selected].sort(([a], [b]) => a.localeCompare(b))) }
 }
 
-export function run(command, args, cwd) {
+export function runAppBuild(appId, command, args, cwd) {
+  const timeout = appId === 'moss.dependencies' && process.platform === 'win32' ? 600000 : undefined
+  return run(command, args, cwd, { timeout })
+}
+
+export function run(command, args, cwd, { timeout = 300000 } = {}) {
   const env = { PATH: process.env.PATH, HOME: os.homedir(), CI: '1', TMPDIR: os.tmpdir() }
   // A content-verified build cache is safe to share across isolated rebuilds.
   // Runtime packages never depend on this directory.
@@ -56,7 +61,7 @@ export function run(command, args, cwd) {
   for (const key of ['SystemRoot', 'SystemDrive', 'WINDIR', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'PSModulePath']) {
     if (process.env[key] !== undefined) env[key] = process.env[key]
   }
-  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit', timeout: 300000 })
+  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit', timeout })
   if (result.error || result.status !== 0) throw result.error || new Error(`${command} ${args.join(' ')} failed (${result.status})`)
 }
 

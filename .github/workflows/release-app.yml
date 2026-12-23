@@ -61,7 +61,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.context.outputs.platforms) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.app_id == 'moss.dependencies' && matrix.platform == 'win32-x64' && 35 || 20 }}
     steps:
       - name: Preserve source bytes on every platform
         run: git config --global core.autocrlf false
