@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.dependencies",
+  "summary": "Moss 和 App 共用的 FFmpeg",
+  "description": "为 Moss 会话和 App 提供 FFmpeg 命令行程序。",
+  "platforms": ["darwin-arm64", "win32-x64", "linux-x64"],
+  "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/dependencies",
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "license": "GPL-2.0-or-later",
+  "featured": false
+}

@@ -226,6 +226,10 @@
         "vite": "7.1.10",
       },
     },
+    "apps/dependencies": {
+      "name": "@moss/dependencies-app",
+      "version": "1.0.0",
+    },
     "apps/devtools": {
       "name": "@moss/devtools-app",
       "version": "0.2.11",
@@ -1439,6 +1443,8 @@
     "@moss/data-workbench-app": ["@moss/data-workbench-app@workspace:apps/data-workbench"],
 
     "@moss/database-app": ["@moss/database-app@workspace:apps/database"],
+
+    "@moss/dependencies-app": ["@moss/dependencies-app@workspace:apps/dependencies"],
 
     "@moss/devtools-app": ["@moss/devtools-app@workspace:apps/devtools"],
 
