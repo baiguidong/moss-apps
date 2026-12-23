@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "appId": "moss.bob",
+  "summary": "在 Moss 中用 Bob 生成 3D 模型和渲染图",
+  "description": "随包提供 Linux x86-64 版 Bob、3D 建模 Skill 和命令行工具。Agent 可以生成 pipe 脚本，读取几何检查结果并输出 GLB、STL、OBJ、3MF 和 PNG。",
+  "platforms": ["linux-x64"],
+  "homepage": "https://github.com/Bndrwe/bob",
+  "repository": "https://github.com/baiguidong/moss-apps",
+  "license": "MIT",
+  "featured": false
+}
