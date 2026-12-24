@@ -20,6 +20,11 @@ fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 run('bun', ['x', '--no-install', 'vite', 'build']);
 run('bun', ['build', 'src/native/entry.ts', '--target=node', '--format=esm', '--external=@trycua/*', '--outfile=dist/native/entry.mjs']);
 run('node', ['scripts/download-driver.mjs', `--target=${target}`]);
+if (target.startsWith('darwin-')) {
+  const arch = target === 'darwin-arm64' ? 'arm64' : 'x86_64';
+  run('xcrun', ['swiftc', '-O', '-target', `${arch}-apple-macosx14.0`, 'src/native/RunningApplication.swift',
+    '-o', 'dist/native/resources/computer-use/running-application']);
+}
 fs.rmSync(path.join(root, 'dist/native/resources/computer-use/.cache'), { recursive: true, force: true });
 
 // The native entry resolves its SDK from the installed package, never Core or npm.

@@ -1,3 +1,9 @@
+## 0.2.9
+
+- Speed up repeated macOS actions by reusing app discovery while checking the live process, window and target before each action.
+- Add compact control trees, smaller screenshot previews and optional post-action observations with incremental updates.
+- Support batches of two to five independent background actions. Stop on target changes, window changes or focus warnings.
+
 ## 0.2.8
 
 - Fix the Windows driver console, discover Start menu apps, and bind packaged app grants to their own windows. Enable the native tool in local interactive sessions.

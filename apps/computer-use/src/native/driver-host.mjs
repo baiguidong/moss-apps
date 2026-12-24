@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { CUA_VERSION, CUA_HOST_BUNDLE_ID, CUA_ARTIFACTS } from './manifest.mjs';
+
+const execute = promisify(execFile);
 
 // Only this module owns native SDK objects and the private MCP transport.
 export class CuaDriverHost {
@@ -25,6 +29,10 @@ export class CuaDriverHost {
     const binaryPath = path.join(this.resourcesRoot, CUA_VERSION, `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'cua-driver.exe' : 'cua-driver');
     await fs.access(binaryPath);
     if (process.platform !== 'win32') await fs.chmod(binaryPath, 0o755);
+    if (process.platform === 'darwin') {
+      this.lookupPath = path.join(this.resourcesRoot, 'running-application');
+      await fs.chmod(this.lookupPath, 0o755);
+    }
     const sdk = await this.sdkLoader();
     if (epoch !== this.epoch) throw new Error('电脑操控启动已取消。');
     // Upstream treats tool policies as trusted inherited configuration, not an
@@ -76,6 +84,10 @@ export class CuaDriverHost {
       this.host = null;
       throw error;
     }
+  }
+  async runningApplication(bundleId, signal) {
+    const { stdout } = await execute(this.lookupPath, [bundleId], { signal, timeout: 3000, maxBuffer: 16384 });
+    return JSON.parse(stdout);
   }
   async call(name, args = {}, signal) {
     try {

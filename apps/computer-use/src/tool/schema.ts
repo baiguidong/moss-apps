@@ -9,10 +9,16 @@ const window = {
 }
 const snapshot = {
   ...window,
+  observe_after: z.enum(['ax', 'full', 'diff']).optional().describe('Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.'),
   snapshot_id: z.string().min(1).describe('snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.'),
 }
-const elementToken = z.string().regex(/^s[0-9a-f]{8}:\d+$/)
+const elementToken = z.string().regex(/^(?:s[0-9a-f]{8}:\d+|\d{1,8})$/)
   .describe('Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.')
+const batchStep = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('click'), element_token: elementToken }),
+  z.strictObject({ action: z.literal('type_text'), element_token: elementToken, text: z.string().min(1).max(10000) }),
+  z.strictObject({ action: z.literal('set_value'), element_token: elementToken, value: z.string().max(10000) }),
+])
 const target = {
   ...snapshot,
   element_token: elementToken.optional(),
@@ -35,11 +41,17 @@ export const computerUseOperationSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('list_windows'), ...app })
     .describe('List windows of a running application. Select the exact window_id for observation.'),
   z.strictObject({ action: z.literal('get_window_state'), ...window,
+    compact: z.boolean().optional().describe('Prefer true for compact controls and size-optimized screenshots. Omit for detailed structured elements. Subsequent action observations inherit this choice.'),
+    max_image_dimension: z.number().int().min(512).max(1440).optional().describe('Screenshot long edge in pixels. Prefer 768 for previews, 1440 for small text.'),
+    since: z.string().min(1).optional().describe('Request changed rows and fresh tokens relative to the last snapshot_id. Falls back to full elements when unavailable.'),
     query: z.string().optional().describe('Case-insensitive accessibility tree filter: matching rows plus ancestors, with unchanged identifiers. Does not guarantee an exhaustive tree walk.'),
     include_screenshot: z.boolean().optional().describe('Default true: screenshot plus accessibility elements. False returns accessibility only; pixel actions require another observation with a valid screenshot.'),
     max_elements: z.number().int().min(1).max(1500).optional().describe('accessibility element budget: default 600, maximum 1500. Inspect truncated and elements_complete before concluding a control is absent.'),
     max_depth: z.number().int().min(1).max(40).optional().describe('accessibility depth limit: default 25, maximum 40. Increase for deeply nested controls. The Host also limits the walk to 5 seconds.'),
   }).describe('Observe the exact window: fresh snapshot, accessibility elements, completeness metadata and optional screenshot (long edge at most 1440 pixels).'),
+  z.strictObject({ action: z.literal('batch'), ...snapshot,
+    steps: z.array(batchStep).min(2).max(5),
+  }).describe('Run 2–5 independent background actions on named controls of one window. Use original tokens for all steps. Stops on change or failure. Inspect the partial results before continuing.'),
   z.strictObject({ action: z.literal('click'), ...target,
     button: z.enum(['left', 'right', 'middle']).optional().describe('Default left. With an accessibility token, right requests the context menu; middle may require the pixel route.'),
     count: z.number().int().min(1).max(2).optional().describe('Pixel clicks only: 1 (default) or 2 for double-click. Omit for accessibility actions.'),
@@ -79,7 +91,7 @@ export type ComputerUseOperation = z.infer<typeof computerUseOperationSchema>
 
 /** Cross-field addressing rules, in addition to the action-specific schema. */
 export function validateComputerUseOperation(request: ComputerUseOperation): string | undefined {
-  if ('snapshot_id' in request && request.action !== 'set_value') {
+  if ('snapshot_id' in request && request.action !== 'set_value' && request.action !== 'batch') {
     const hasToken = request.element_token !== undefined
     const hasX = request.x !== undefined
     const hasY = request.y !== undefined

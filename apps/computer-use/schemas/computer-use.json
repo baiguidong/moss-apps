@@ -94,6 +94,21 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "compact": {
+              "description": "Prefer true for compact controls and size-optimized screenshots. Omit for detailed structured elements. Subsequent action observations inherit this choice.",
+              "type": "boolean"
+            },
+            "max_image_dimension": {
+              "description": "Screenshot long edge in pixels. Prefer 768 for previews, 1440 for small text.",
+              "type": "integer",
+              "minimum": 512,
+              "maximum": 1440
+            },
+            "since": {
+              "description": "Request changed rows and fresh tokens relative to the last snapshot_id. Falls back to full elements when unavailable.",
+              "type": "string",
+              "minLength": 1
+            },
             "query": {
               "description": "Case-insensitive accessibility tree filter: matching rows plus ancestors, with unchanged identifiers. Does not guarantee an exhaustive tree walk.",
               "type": "string"
@@ -123,6 +138,125 @@
           "additionalProperties": false
         },
         {
+          "description": "Run 2–5 independent background actions on named controls of one window. Use original tokens for all steps. Stops on change or failure. Inspect the partial results before continuing.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "batch"
+            },
+            "app": {
+              "description": "Exact opaque bundleId returned by list_apps (macOS Bundle ID or Windows executable/launch identity); a unique exact application name is also accepted.",
+              "type": "string",
+              "minLength": 1
+            },
+            "window_id": {
+              "description": "Exact window_id from list_windows, kept as a decimal string.",
+              "type": "string",
+              "pattern": "^[1-9]\\d*$"
+            },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
+            "snapshot_id": {
+              "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
+              "type": "string",
+              "minLength": 1
+            },
+            "steps": {
+              "minItems": 2,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "click"
+                      },
+                      "element_token": {
+                        "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
+                        "type": "string",
+                        "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "element_token"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "type_text"
+                      },
+                      "element_token": {
+                        "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
+                        "type": "string",
+                        "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 10000
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "element_token",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "set_value"
+                      },
+                      "element_token": {
+                        "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
+                        "type": "string",
+                        "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 10000
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "element_token",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "action",
+            "app",
+            "window_id",
+            "snapshot_id",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "Activate an accessibility element or click screenshot pixels. Requires element_token OR the pair x,y.",
           "type": "object",
           "properties": {
@@ -140,6 +274,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -148,7 +291,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "x": {
               "description": "X in returned window screenshot pixels from the top-left corner. Supply y too; omit element_token. Do not use desktop coordinates or unconverted accessibility frame coordinates.",
@@ -237,6 +380,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -245,7 +397,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "x": {
               "description": "X in returned window screenshot pixels from the top-left corner. Supply y too; omit element_token. Do not use desktop coordinates or unconverted accessibility frame coordinates.",
@@ -295,6 +447,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -303,7 +464,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "x": {
               "description": "X in returned window screenshot pixels from the top-left corner. Supply y too; omit element_token. Do not use desktop coordinates or unconverted accessibility frame coordinates.",
@@ -370,6 +531,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -378,7 +548,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "x": {
               "description": "X in returned window screenshot pixels from the top-left corner. Supply y too; omit element_token. Do not use desktop coordinates or unconverted accessibility frame coordinates.",
@@ -433,6 +603,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -441,7 +620,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "x": {
               "description": "X in returned window screenshot pixels from the top-left corner. Supply y too; omit element_token. Do not use desktop coordinates or unconverted accessibility frame coordinates.",
@@ -508,6 +687,15 @@
               "type": "string",
               "pattern": "^[1-9]\\d*$"
             },
+            "observe_after": {
+              "description": "Return a fresh observation. Use diff for changes from the supplied snapshot, ax for all controls, full for controls and screenshot. Batch defaults to ax.",
+              "type": "string",
+              "enum": [
+                "ax",
+                "full",
+                "diff"
+              ]
+            },
             "snapshot_id": {
               "description": "snapshot_id from the latest get_window_state for this window. Valid for one action and at most 60 seconds; observe again after each action or refusal.",
               "type": "string",
@@ -516,7 +704,7 @@
             "element_token": {
               "description": "Exact element_token from the latest observation. Prefer an enabled element with appropriate role/actions. Use this token OR x AND y, never both addressing modes.",
               "type": "string",
-              "pattern": "^s[0-9a-f]{8}:\\d+$"
+              "pattern": "^(?:s[0-9a-f]{8}:\\d+|\\d{1,8})$"
             },
             "value": {
               "description": "Full accessibility value, or matching option label/value for a supported popup/select. Respect min/max. Empty string can clear a supported native text field.",

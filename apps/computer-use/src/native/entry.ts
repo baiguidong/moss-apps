@@ -24,6 +24,6 @@ export function createAdapter({ packageRoot, control, expectedBundleId }: Native
       const { requestMacOSPermissions } = await import('@trycua/cua-driver/electron')
       await requestMacOSPermissions()
     },
-    invalidate() { service.permissions = null; service.captureVerified = false; service.snapshots.clear() },
+    invalidate() { service.permissions = null; service.captureVerified = false; service.invalidateTargets() },
   })
 }

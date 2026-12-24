@@ -14,6 +14,12 @@ const validOperations: ComputerUseOperation[] = [
   { action: 'list_windows', app: window.app },
   { action: 'get_window_state', ...window, include_screenshot: false, query: 'Search', max_elements: 1500, max_depth: 40 },
   { action: 'click', ...snapshot, ...token, ax_action: 'show_menu' },
+  { action: 'click', ...snapshot, ...token, observe_after: 'full' },
+  { action: 'get_window_state', ...window, compact: true, max_image_dimension: 768, since: 's00000001' },
+  { action: 'batch', ...snapshot, observe_after: 'diff', steps: [
+    { action: 'click', element_token: '2' }, { action: 'type_text', ...token, text: 'hello' },
+  ] },
+  { action: 'set_value', ...snapshot, ...token, value: '4', observe_after: 'ax' },
   { action: 'click', ...snapshot, x: 0, y: 0, count: 2 },
   { action: 'type_text', ...snapshot, x: 30, y: 40, text: '你好 Moss' },
   { action: 'press_key', ...snapshot, key: 'tab', modifiers: ['shift'] },
@@ -62,6 +68,14 @@ test('both contracts reject extra fields, missing action parameters and host ide
     { action: 'click', ...snapshot, target: { kind: 'desktop' } },
     { action: 'drag', ...snapshot },
     { action: 'get_window_state', ...window, max_elements: 1501 },
+    { action: 'get_window_state', ...window, observe_after: 'ax' },
+    { action: 'get_window_state', ...window, max_image_dimension: 511 },
+    { action: 'get_window_state', ...window, max_image_dimension: 1441 },
+    { action: 'batch', ...snapshot, steps: [{ action: 'click', ...token }] },
+    { action: 'batch', ...snapshot, steps: Array(6).fill({ action: 'click', ...token }) },
+    ...[{ foreground: true }, { app: 'other' }, { pid: 99 }, { x: 0, y: 0 }, { window_id: '2' }].map(extra =>
+      ({ action: 'batch', ...snapshot, steps: [{ action: 'click', ...token }, { action: 'click', ...token, ...extra }] })),
+    { action: 'click', ...snapshot, ...token, observe_after: 'desktop' },
   ]
   for (const request of invalidOperations) {
     expect(validateModelInput({ request })).toBe(false)
