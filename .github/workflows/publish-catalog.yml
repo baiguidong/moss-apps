@@ -46,7 +46,9 @@ jobs:
       - name: Sign server app catalog
         env:
           MOSS_APP_SIGNING_PRIVATE_KEY: ${{ secrets.MOSS_APP_SIGNING_PRIVATE_KEY }}
-        run: node scripts/build-server-catalog.mjs
+        run: |
+          node scripts/build-server-catalog.mjs
+          node scripts/build-connector-catalog.mjs
       - uses: actions/configure-pages@v5
       - id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"

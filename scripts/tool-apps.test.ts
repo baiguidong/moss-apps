@@ -5,18 +5,19 @@ import os from 'node:os'
 import { createHash } from 'node:crypto'
 import { listApps, selectApps, repoRoot } from './lib.mjs'
 import { exportAppSource, parseLock } from './source-package.mjs'
+import { listConnectors } from './connector-catalog.mjs'
 
 test('discovers application projects and declarative tools with their own resource locations', () => {
   const apps = listApps()
-  expect(apps.filter(app => app.kind === 'tool')).toHaveLength(121)
+  expect(apps.filter(app => app.kind === 'tool')).toHaveLength(5)
   expect(apps.filter(app => app.kind === 'app').every(app => !app.manifest.connectorApp && !app.manifest.mcpApp)).toBe(true)
   expect(apps.find(app => app.manifest.id === 'moss.git')?.kind).toBe('tool')
   const drawio = apps.find(app => app.manifest.id === 'moss.drawio')!
   expect(drawio.kind).toBe('tool')
   expect(drawio.resourceRoot).toBe(path.join(repoRoot, 'tool-apps/drawio/resources'))
   expect(drawio.manifest.publisher?.id).toBe('moss')
-  const thinking = apps.find(app => app.manifest.id === 'moss.sequential-thinking')!
-  expect(thinking.kind).toBe('tool')
+  const thinking = listConnectors().find(app => app.manifest.id === 'moss.connector.sequential-thinking')!
+  expect(thinking.kind).toBe('connector')
   expect(thinking.resourceRoot).toBe(path.join(repoRoot, 'tool-apps/sequential-thinking/resources'))
   expect(thinking.manifest.backend).toBeUndefined()
   const dbx = apps.find(app => app.manifest.id === 'moss.dbx')!
@@ -43,7 +44,7 @@ test('invalid source is reported separately; duplicate identities remain fatal',
     expect(() => listApps({ root, onError: () => {} })).toThrow('Duplicate App id')
   } finally { await fs.rm(root, { recursive: true, force: true }) }
 })
-test.each(['drawio', 'sequential-thinking', 'filesystem', 'git', 'markitdown', 'excel', 'dbx'])('%s source contains its shared generator and a focused locked workspace', async directory => {
+test.each(['drawio', 'git', 'markitdown', 'excel', 'dbx'])('%s source contains its shared generator and a focused locked workspace', async directory => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'moss-config-source-'))
   try {
     const app = selectApps(['--app', `moss.${directory}`])[0]

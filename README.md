@@ -1,6 +1,6 @@
 # Moss Apps
 
-源码按交付形态分为自定义应用 `apps/<name>` 与声明式工具包 `tool-apps/<name>`。当前有 27 个应用工程和 121 个工具包；工具可组合 MCP、CLI、Skills，不因本地或在线服务属性而分开维护工程。现有 App ID、账号关联和数据归属保持不变，不自动迁移用户的旧连接器数据。参见 [应用与工具组织规范](docs/tool-app-organization.md)。
+普通 MCP 和 CLI 在 [统一目录](connectors/connectors.json) 中维护，参见[新增连接器](connectors/README.md)。116 个连接器共享目录，已有图标、技能和说明保留原路径。5 个带独立运行依赖的工具继续由 `tool-apps/<name>/app.json` 打包，自定义应用由 `apps/<name>` 发布。连接器独立授权，不导入原有 App 凭据。
 
 Moss 官方 App 的独立源码与发布仓库。应用提供自己的 UI / Backend；工具包只维护 `app.json`、市场介绍及可选资源，由 Moss Core 生成安装包并管理运行。两者共用签名发布与应用市场；市场、已安装管理和会话选择器只以“应用 / 工具”分区，MCP / CLI / Skills、本地 / 在线仅作为信息标签，不提供额外下拉筛选。
 
@@ -115,7 +115,7 @@ gh secret set MOSS_APP_SIGNING_PRIVATE_KEY < .secrets/moss-release-private.pem
 
 ## App 目录约定
 
-自定义应用采用下方工程结构。声明式工具使用 `tool-apps/<name>/app.json`、`marketplace.json`、`README.md`，可选 `resources/`、`connector/` 技能资源和 `runtime/` 上游运行依赖；不维护逐工具 `package.json` 或生成后的 `app.moss.json`。检查单个工具：`node scripts/run-apps.mjs check --app moss.linear-mcp`。源码导出会自动补齐共享构建脚本、Manifest、临时工程和固定锁文件。
+自定义应用采用下方工程结构。带随包运行依赖的工具使用 `tool-apps/<name>/app.json`、`marketplace.json`、`README.md` 和 `runtime/`。检查单个工具可运行 `node scripts/run-apps.mjs check --app moss.git`。
 
 每个 App 至少包含：
 

@@ -22,8 +22,9 @@ test('Apps that retain shared settings declare and build their page; configurati
     if (app.manifest.host.protocols.includes('moss.mcp/v1')) expect(app.manifest.permissions).toContain('mcp:read');
   }
   expect(apps.find(app => app.manifest.id === 'moss.knowledge-rag').manifest.toolScope).toBe('session');
-  const thinking = listApps().find(app => app.manifest.id === 'moss.sequential-thinking');
-  expect(thinking.kind).toBe('tool');
+  const { listConnectors } = await import('./connector-catalog.mjs');
+  const thinking = listConnectors().find(app => app.manifest.id === 'moss.connector.sequential-thinking');
+  expect(thinking.kind).toBe('connector');
   expect(thinking.manifest).toMatchObject({ ui: { builtin: 'mcp' }, toolScope: 'global', mcpApp: { runtime: { state: 'session' } } });
 });
 
