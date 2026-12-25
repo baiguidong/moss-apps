@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "displayName": "Moss 运行依赖",
   "description": "为 Moss 会话和 App 提供 FFmpeg 命令行程序。",
-  "category": "other",
+  "category": "creative",
   "keywords": [
     "FFmpeg",
     "运行依赖"
