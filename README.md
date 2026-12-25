@@ -1,6 +1,6 @@
 # Moss Apps
 
-普通 MCP 和 CLI 在 [统一目录](connectors/connectors.json) 中维护，参见[新增连接器](connectors/README.md)。116 个连接器共享目录，已有图标、技能和说明保留原路径。5 个带独立运行依赖的工具继续由 `tool-apps/<name>/app.json` 打包，自定义应用由 `apps/<name>` 发布。连接器独立授权，不导入原有 App 凭据。
+普通 MCP 和 CLI 在 [统一目录](connectors/connectors.json) 中维护，参见[新增连接器](connectors/README.md)。已有图标、技能和说明保留原路径。5 个带独立运行依赖的工具继续由 `tool-apps/<name>/app.json` 打包，自定义应用由 `apps/<name>` 发布。连接器独立授权，不导入原有 App 凭据。
 
 Moss 官方 App 的独立源码与发布仓库。应用提供自己的 UI / Backend；工具包只维护 `app.json`、市场介绍及可选资源，由 Moss Core 生成安装包并管理运行。两者共用签名发布与应用市场；市场、已安装管理和会话选择器只以“应用 / 工具”分区，MCP / CLI / Skills、本地 / 在线仅作为信息标签，不提供额外下拉筛选。
 

@@ -2842,6 +2842,52 @@
       }
     },
     {
+      "id": "godot",
+      "name": "Godot",
+      "category": "development",
+      "description": "打开 Godot 编辑器，运行和调试本地项目，创建场景、添加节点并保存修改。",
+      "keywords": [
+        "Godot",
+        "godot-mcp",
+        "GDScript",
+        "游戏开发",
+        "场景编辑",
+        "MCP"
+      ],
+      "discovery": {
+        "group": "local"
+      },
+      "toolScope": "session",
+      "mcpServers": {
+        "godot": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "--package=git+https://github.com/Coding-Solo/godot-mcp.git#1209744fad78f3998f98c7394fd0f6ef50da5281",
+            "godot-mcp"
+          ]
+        }
+      },
+      "runtime": {
+        "state": "session"
+      },
+      "presentation": {
+        "headline": "在会话中编辑和调试 Godot 项目",
+        "examples": [
+          "检查 Godot 版本，列出当前工作目录下的项目",
+          "在当前项目中新建一个以 Node2D 为根节点的场景，并添加一个 Sprite2D 子节点",
+          "运行当前项目，检查调试输出并停止运行"
+        ],
+        "usage": "在运行 Moss 的电脑上安装 Godot 4、Git 和 Node.js 18 以上版本。首次连接需联网下载依赖。若未自动找到引擎，在连接设置的环境变量中将 GODOT_PATH 设为 Godot 可执行文件的绝对路径。请使用包含 project.godot 的项目目录，只打开和运行可信项目。"
+      },
+      "market": {
+        "description": "使用 Coding-Solo 的 Godot MCP 在本机管理项目和场景，查看运行日志。需要本机安装 Godot 4、Git 和 Node.js 18 以上版本。非标准安装路径可通过 GODOT_PATH 指定。UID 工具需要 Godot 4.4 或更高版本。",
+        "homepage": "https://github.com/Coding-Solo/godot-mcp",
+        "repository": "https://github.com/Coding-Solo/godot-mcp",
+        "license": "MIT"
+      }
+    },
+    {
       "id": "h3c-cloudnet",
       "name": "新华三Cloudnet灵犀AI助手",
       "version": "1.0.0",
