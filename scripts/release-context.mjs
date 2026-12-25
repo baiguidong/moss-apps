@@ -12,6 +12,8 @@ const runners = {
   'darwin-arm64': 'macos-15', 'darwin-x64': 'macos-15-intel', 'win32-x64': 'windows-latest',
   'win32-arm64': 'windows-11-arm', 'linux-x64': 'ubuntu-24.04', 'linux-arm64': 'ubuntu-24.04-arm',
 }
+// Bob's prebuilt CLI can be tested on macOS 26 when the macOS 15 pool is saturated.
+if (appId === 'moss.bob') runners['darwin-arm64'] = 'macos-26'
 const platforms = app.manifest.platforms || app.marketplace.platforms
 const values = {
   app_id: appId, version, tag, kind: app.kind,
