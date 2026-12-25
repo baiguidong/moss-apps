@@ -19,4 +19,6 @@
 
 图标可引用 tool-apps/demo/resources 下的相对路径。技能声明使用 connector.skillNames，对应 tool-apps/demo/connector/.moss/skills 下的目录。mcpServers 顶层形式用于具有原生工作区授权的文件系统等本地服务，不与 mcp 混用。
 
+本地 MCP 需要随包分发程序时，将构建好的文件放到 `tool-apps/<id>/runtime/`，通过 `@app/runtime/` 引用。市场对这些文件签名，启用时下载。构建示例见 [Godot](../tool-apps/godot/README.md)。
+
 在仓库根目录执行 `bun test --timeout 60000 ./scripts/connector-apps.test.ts`。Pages 工作流在生成应用索引后自动签署 v1/connectors.json。连接器无需创建 GitHub Release。

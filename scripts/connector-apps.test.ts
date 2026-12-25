@@ -5,6 +5,11 @@ import { validateAppPackage } from '../vendor/moss-core/packages/app-runtime/src
 import { readConnectorAppPackage } from '../vendor/moss-core/packages/app-runtime/src/packages/connector-app.mjs'
 import { generateToolApp } from '../vendor/moss-core/packages/app-runtime/src/packages/generate-tool-app.mjs'
 import { listConnectors } from './connector-catalog.mjs'
+import { buildConnectorCatalog } from './build-connector-catalog.mjs'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { generateKeyPairSync } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -43,6 +48,36 @@ test('all 114 service sources use short App identities with matching payloads', 
   expect(apps.find(app => app.manifest.id === 'moss.connector.tencent-map')?.manifest.discovery.authMethods).toEqual(['api-key'])
   expect(listApps().find(app => app.manifest.id === 'moss.feishu')?.manifest.connectorApp).toBeUndefined()
 }, 60000)
+
+test('Godot discovers its tools from the signed catalog assets without installing packages', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'godot-connector-'))
+  const client = new Client({ name: 'catalog-test', version: '1.0.0' })
+  try {
+    const godot = listConnectors().find(app => app.manifest.id === 'moss.connector.godot')!
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+    await fs.writeFile(path.join(root, 'index.json'), '{}')
+    await buildConnectorCatalog(root, privateKey, publicKey, [godot])
+    const [entry] = JSON.parse(readJson(path.join(root, 'connectors.json')).catalog).entries
+    const config = entry.files['mcp.json'].mcpServers.godot
+    expect(config.command).toBe('node')
+    expect(config.args).toEqual(['@app/runtime/godot.mjs'])
+    const asset = await fs.readFile(path.join(root, 'connector-assets', entry.assets.sha256 + '.bin'))
+    const files = JSON.parse(gunzipSync(asset).toString())
+    expect(files['runtime/scripts/godot_operations.gd']).toBeTruthy()
+    const script = path.join(root, 'godot.mjs')
+    await fs.writeFile(script, Buffer.from(files['runtime/godot.mjs'], 'base64'))
+    // Discovery only probes the engine with --version. CI does not need Godot.
+    await client.connect(new StdioClientTransport({
+      command: config.command, args: [script], cwd: root, env: { GODOT_PATH: process.execPath },
+    }))
+    const { tools } = await client.listTools()
+    expect(tools).toHaveLength(14)
+    expect(tools.map(tool => tool.name)).toContain('create_scene')
+  } finally {
+    await client.close()
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
 
 test('service metadata identity is explicit and independent of App ID', async () => {
   const app = listConnectors().find(app => app.manifest.id === 'moss.connector.feishu')!

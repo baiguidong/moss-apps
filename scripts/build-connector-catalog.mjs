@@ -27,7 +27,9 @@ export async function buildConnectorCatalog(output, privateKey, publicKey, conne
       ids.add(definition.id)
       const destination = path.join(temporary, definition.id)
       const connector = path.join(root, 'connector')
+      const runtime = path.join(root, 'runtime')
       const { manifest, checksums } = await generateToolApp({ definition, destination,
+        runtimeDir: definition.mcpServers && existsSync(runtime) ? runtime : undefined,
         resourcesDir: existsSync(resourceRoot) ? resourceRoot : undefined,
         connectorDir: existsSync(connector) ? connector : undefined })
       const signature = { schemaVersion: 1, algorithm: 'ed25519', publisherId: 'moss', keyId: 'release-1' }
