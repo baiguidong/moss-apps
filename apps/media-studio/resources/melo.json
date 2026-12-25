@@ -1,12 +1,12 @@
 {
   "id": "melo-zh-en",
-  "version": "20241103",
+  "version": "20261222",
   "platform": "linux-x64",
   "archive": "binary",
   "executable": "vits-melo-tts-zh_en.tar.bz2",
   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-melo-tts-zh_en.tar.bz2",
-  "sha256": "e58351ed7149f290a54534538badd4077cdbe6fddc964b24d0bee870415d1514",
-  "binarySha256": "e58351ed7149f290a54534538badd4077cdbe6fddc964b24d0bee870415d1514",
+  "sha256": "826530766943389dad1512371db97997f51676922039268178105d79b5db8217",
+  "binarySha256": "826530766943389dad1512371db97997f51676922039268178105d79b5db8217",
   "member": "vits-melo-tts-zh_en",
   "quantizedModel": {
     "id": "melo-zh-en-int8",
