@@ -1,9 +1,9 @@
 {
   "schemaVersion": 2,
   "id": "moss.bob",
-  "version": "0.1.0",
+  "version": "1.3.0",
   "displayName": "Bob 3D 建模",
-  "description": "在 Moss 会话中使用 Bob 生成 3D 部件、场景、渲染图和 GLB、STL、OBJ、3MF 文件。",
+  "description": "在 Moss 会话中使用 Bob 生成 3D 部件、场景、渲染图和 GLB、STL、3MF、STEP、USDZ 文件。",
   "category": "creative",
   "keywords": ["3D 建模", "CAD", "Bob", "GLB", "STL", "渲染"],
   "icon": "assets/icon.svg",
@@ -13,14 +13,14 @@
   "navigation": { "location": "none" },
   "permissions": [],
   "discovery": { "group": "local", "kind": "app" },
-  "platforms": ["linux-x64"],
+  "platforms": ["darwin-arm64", "darwin-x64", "linux-x64", "win32-x64"],
   "pathDirectories": ["dist/bin"],
   "contributes": {
     "skills": [
       {
         "id": "bob-3d-modeling",
         "title": "Bob 3D 建模",
-        "description": "使用 Bob 脚本生成 3D 部件、场景、渲染图和 GLB、STL、OBJ、3MF 文件，并根据几何检查结果修复模型。",
+        "description": "使用 Bob 脚本生成和检查 3D 部件、场景与渲染图，导出打印、CAD 和游戏引擎所需的模型文件。",
         "path": "resources/skills/bob/SKILL.md"
       }
     ]
