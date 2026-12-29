@@ -89,6 +89,9 @@ test('both contracts reject extra fields, missing action parameters and host ide
 
 test('addressing rules reject ambiguous targets before consuming a snapshot', () => {
   const invalid = [
+    { action: 'hotkey', ...snapshot, keys: ['cmd', 'shift'] },
+    { action: 'hotkey', ...snapshot, keys: ['a', 'b'] },
+    { action: 'hotkey', ...snapshot, keys: ['cmd', 'cmd', 'a'] },
     { action: 'click', ...snapshot },
     { action: 'click', ...snapshot, x: 10 },
     { action: 'type_text', ...snapshot, y: 10, text: 'test' },

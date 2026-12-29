@@ -171,11 +171,11 @@
     },
     "apps/computer-use": {
       "name": "@moss/computer-use-app",
-      "version": "0.2.8",
+      "version": "0.3.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.29.0",
         "@moss/app-sdk": "workspace:*",
-        "@trycua/cua-driver": "0.35.4",
+        "@trycua/cua-driver": "0.88.0",
         "zod": "4.1.13",
       },
       "devDependencies": {
@@ -1910,19 +1910,19 @@
 
     "@tesseract.js-data/eng": ["@tesseract.js-data/eng@1.0.0", "https://registry.npmmirror.com/@tesseract.js-data/eng/-/eng-1.0.0.tgz", {}, "sha512-mbTumm6KQPUHyzTPQaF3ObXYnx0SqqfV2nabqFVQBwD6Kl7PhGSLSzOlfFTWy0P3BjghaSKA2W9GB19Jk+ZcTg=="],
 
-    "@trycua/cua-driver": ["@trycua/cua-driver@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver/-/cua-driver-0.35.4.tgz", { "dependencies": { "@ubjs/core": "0.31.0-3", "@ubjs/node": "0.31.0-3" }, "optionalDependencies": { "@trycua/cua-driver-darwin-arm64": "0.35.4", "@trycua/cua-driver-darwin-x64": "0.35.4", "@trycua/cua-driver-linux-arm64-gnu": "0.35.4", "@trycua/cua-driver-linux-x64-gnu": "0.35.4", "@trycua/cua-driver-win32-arm64-msvc": "0.35.4", "@trycua/cua-driver-win32-x64-msvc": "0.35.4" } }, "sha512-Y9zErCenWGquU8r08GIB0fA8pj21XCfnAo2bsnaCMGVWl34zS7PM4LxeEyklWa77HWmxm9ytloGQ3O3YmA9R3A=="],
+    "@trycua/cua-driver": ["@trycua/cua-driver@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver/-/cua-driver-0.88.0.tgz", { "dependencies": { "@ubjs/core": "0.31.0-3", "@ubjs/node": "0.31.0-3" }, "optionalDependencies": { "@trycua/cua-driver-darwin-arm64": "0.88.0", "@trycua/cua-driver-darwin-x64": "0.88.0", "@trycua/cua-driver-linux-arm64-gnu": "0.88.0", "@trycua/cua-driver-linux-x64-gnu": "0.88.0", "@trycua/cua-driver-win32-arm64-msvc": "0.88.0", "@trycua/cua-driver-win32-x64-msvc": "0.88.0" } }, "sha512-KTMmpGxOzV9W9PbeBLx7S7pl7TYXfcY0xGp0u0U4QihncGkGTLGQveQq9V5nMY96lh5hM81ZeYZOd+bSc4RVRQ=="],
 
-    "@trycua/cua-driver-darwin-arm64": ["@trycua/cua-driver-darwin-arm64@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-darwin-arm64/-/cua-driver-darwin-arm64-0.35.4.tgz", { "os": "darwin", "cpu": "arm64" }, "sha512-doeQBsYdqmCoI3Phcm4mvZiHQJ/ChD5uaDc8/KPxmYBSB+mqnfuDST7KuTUbW8g/R7HK1tmq+WbHeebsj16cJw=="],
+    "@trycua/cua-driver-darwin-arm64": ["@trycua/cua-driver-darwin-arm64@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-darwin-arm64/-/cua-driver-darwin-arm64-0.88.0.tgz", { "os": "darwin", "cpu": "arm64" }, "sha512-h4vr8SjKtzC8mrBVnb4gZAubOjh7lhHP4tOgiS2EER40NWx9SqW6X3pH4/K6vBz0KNI65dybBDKfM2QY4A45Sg=="],
 
-    "@trycua/cua-driver-darwin-x64": ["@trycua/cua-driver-darwin-x64@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-darwin-x64/-/cua-driver-darwin-x64-0.35.4.tgz", { "os": "darwin", "cpu": "x64" }, "sha512-YFLOZPXVAptn9eK9VlILeOZp5RUOsMiJ3boFsdaK4aM/uJhrMu3o11brA4VUMaVw1Onr5/lfhp5guUYlrQ62kg=="],
+    "@trycua/cua-driver-darwin-x64": ["@trycua/cua-driver-darwin-x64@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-darwin-x64/-/cua-driver-darwin-x64-0.88.0.tgz", { "os": "darwin", "cpu": "x64" }, "sha512-QQNL8yR9dlZE6Lt7takBmrBkRqsjtOQ2kF3lmh6lVz55lqc5G0eHMMcAb9lOJYMZzFsDpllTg65XuyEN45jE7w=="],
 
-    "@trycua/cua-driver-linux-arm64-gnu": ["@trycua/cua-driver-linux-arm64-gnu@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-linux-arm64-gnu/-/cua-driver-linux-arm64-gnu-0.35.4.tgz", { "os": "linux", "cpu": "arm64" }, "sha512-3oncq4+P9wMv41Zj2kQekwfxJUiIcy6sSjwLMMnn4LCBM33ZJ0XP3d/ewh3SMR4qKlJbCu6buLPL4xeA91VWKw=="],
+    "@trycua/cua-driver-linux-arm64-gnu": ["@trycua/cua-driver-linux-arm64-gnu@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-linux-arm64-gnu/-/cua-driver-linux-arm64-gnu-0.88.0.tgz", { "os": "linux", "cpu": "arm64" }, "sha512-m+HwlOfEgjMrwWcKIGmoTEN8Xoe3Rpw3ot+Mfn9G5LVNFVF8GpjCn7lsegVqs2i4MROgnZll37XnjJ1dNv7usw=="],
 
-    "@trycua/cua-driver-linux-x64-gnu": ["@trycua/cua-driver-linux-x64-gnu@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-linux-x64-gnu/-/cua-driver-linux-x64-gnu-0.35.4.tgz", { "os": "linux", "cpu": "x64" }, "sha512-3U1/+ufqaL3d/4GK03Sdm+Vvr1Z1M7qpUCLXz/wG7tRh3tXCWw2cU8L7Ljg+aMVKUHY3LNLLfpAm9gzFFaqncA=="],
+    "@trycua/cua-driver-linux-x64-gnu": ["@trycua/cua-driver-linux-x64-gnu@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-linux-x64-gnu/-/cua-driver-linux-x64-gnu-0.88.0.tgz", { "os": "linux", "cpu": "x64" }, "sha512-JWtS2OZaPYi8ppw1Lg4r7Usa5l9Dq58cMxKjfAELI+3Fo+3qqLl1C7x5HWQZdvu0NlsB697+QedFqRQhDRKMuA=="],
 
-    "@trycua/cua-driver-win32-arm64-msvc": ["@trycua/cua-driver-win32-arm64-msvc@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-win32-arm64-msvc/-/cua-driver-win32-arm64-msvc-0.35.4.tgz", { "os": "win32", "cpu": "arm64" }, "sha512-R/ZOKc0gGNPJilR33VGZh5xr04wGTxzK+05KZpeMmhmTlodkO8W0JYJkABK/+nPwtk2m+TJykcblDIxhfCdyrA=="],
+    "@trycua/cua-driver-win32-arm64-msvc": ["@trycua/cua-driver-win32-arm64-msvc@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-win32-arm64-msvc/-/cua-driver-win32-arm64-msvc-0.88.0.tgz", { "os": "win32", "cpu": "arm64" }, "sha512-mOTMldo/NvXR3ijpa9Htrim8JT5mYzE/mxfpgE8ernLS2q7b4NCuoVqvAvnoKztyUCxKgLXn0y3lVLeV0ckj8w=="],
 
-    "@trycua/cua-driver-win32-x64-msvc": ["@trycua/cua-driver-win32-x64-msvc@0.35.4", "https://registry.npmmirror.com/@trycua/cua-driver-win32-x64-msvc/-/cua-driver-win32-x64-msvc-0.35.4.tgz", { "os": "win32", "cpu": "x64" }, "sha512-4zLj2UsuwHiCHjB5kNlWqG1BO/47GT243eX3VUqL0vkHV/NHCHQLZIJ8P5uuO1paAorNoEKhBLoMdrH1mrwfzg=="],
+    "@trycua/cua-driver-win32-x64-msvc": ["@trycua/cua-driver-win32-x64-msvc@0.88.0", "https://registry.npmmirror.com/@trycua/cua-driver-win32-x64-msvc/-/cua-driver-win32-x64-msvc-0.88.0.tgz", { "os": "win32", "cpu": "x64" }, "sha512-ZpcQnoDeI3BEjK/342rSJEA2SFR09kEGaviy4VPN8wHLjEpQBqN8gCjSjhdOJF7hGkgwaaWoqRTa2C6o9gJCnA=="],
 
     "@types/babel__core": ["@types/babel__core@7.20.5", "https://registry.npmmirror.com/@types/babel__core/-/babel__core-7.20.5.tgz", { "dependencies": { "@babel/parser": "^7.20.7", "@babel/types": "^7.20.7", "@types/babel__generator": "*", "@types/babel__template": "*", "@types/babel__traverse": "*" } }, "sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA=="],
 
@@ -3791,6 +3791,8 @@
     "@moss/audit-app/tailwindcss": ["tailwindcss@4.2.0", "https://registry.npmmirror.com/tailwindcss/-/tailwindcss-4.2.0.tgz", {}, "sha512-yYzTZ4++b7fNYxFfpnberEEKu43w44aqDMNM9MHMmcKuCH7lL8jJ4yJ7LGHv7rSwiqM0nkiobF9I6cLlpS2P7Q=="],
 
     "@moss/bot-channels/bun-types": ["bun-types@1.4.5", "https://registry.npmmirror.com/bun-types/-/bun-types-1.4.5.tgz", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+
+    "@moss/computer-use-app/bun-types": ["bun-types@1.5.0", "https://registry.npmmirror.com/bun-types/-/bun-types-1.5.0.tgz", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "@moss/devtools-app/bun-types": ["bun-types@1.4.2", "https://registry.npmmirror.com/bun-types/-/bun-types-1.4.2.tgz", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
 

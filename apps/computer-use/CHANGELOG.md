@@ -1,3 +1,9 @@
+## 0.3.0
+
+- Upgrade the embedded Cua Driver and Node SDK to 0.88.0. Keep hotkey support via press_key.
+- Ship single-architecture Mac binaries and the Windows CLI with UI Automation.
+- Reuse the macOS helper while querying live process identity at every authorization boundary.
+
 ## 0.2.9
 
 - Speed up repeated macOS actions by reusing app discovery while checking the live process, window and target before each action.

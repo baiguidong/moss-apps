@@ -1,6 +1,6 @@
 {
   "name": "@moss/computer-use-app",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@moss/app-sdk": "workspace:*",
-    "@trycua/cua-driver": "0.35.4",
+    "@trycua/cua-driver": "0.88.0",
     "@modelcontextprotocol/sdk": "1.29.0",
     "zod": "4.1.13"
   },

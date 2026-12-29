@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { CUA_ARTIFACTS } from '../src/native/manifest.mjs';
+import { CUA_ARTIFACTS, CUA_VERSION } from '../src/native/manifest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'app.moss.json')));
@@ -100,4 +100,7 @@ function copyNotices(name, resolver) {
 copyNotices('@modelcontextprotocol/sdk', require);
 copyNotices('zod', require);
 fs.writeFileSync(path.join(root, 'dist/native/versions.json'), JSON.stringify(Object.fromEntries(copied), null, 2) + '\n');
-console.log(`Bundled ${copied.size} packages and pinned Cua 0.35.4`);
+for (const name of ['@trycua/cua-driver', `@trycua/cua-driver-${suffix}`]) {
+  if (copied.get(name) !== CUA_VERSION) throw new Error(`Unexpected SDK version for ${name}`);
+}
+console.log(`Bundled ${copied.size} packages and pinned Cua ${CUA_VERSION}`);

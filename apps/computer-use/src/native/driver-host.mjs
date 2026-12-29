@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { CUA_VERSION, CUA_HOST_BUNDLE_ID, CUA_ARTIFACTS } from './manifest.mjs';
 
-const execute = promisify(execFile);
+
 
 // Only this module owns native SDK objects and the private MCP transport.
 export class CuaDriverHost {
@@ -42,7 +42,7 @@ export class CuaDriverHost {
       binaryPath, hostBundleId: this.hostBundleId,
       permissionMode: sdk.EmbeddedPermissionMode.Standard,
       startupTimeoutMs: 15000n, shutdownTimeoutMs: 5000n,
-      approveCapabilityManifest: false, approveSessionPolicy: false,
+      approveCapabilityManifest: false,
       dangerouslyBypassApprovals: false, inheritStderr: false,
       environment: [
         { name: 'CUA_DRIVER_RS_TELEMETRY_ENABLED', value: '0' },
@@ -71,6 +71,7 @@ export class CuaDriverHost {
       this.connection = connection;
       void host.waitForExit(connection.generation).then(() => {
         if (this.host === host && !this.stopping) {
+          this.closeLookup();
           this.client = null;
           this.connection = null;
           void client.close().catch(() => {});
@@ -86,8 +87,47 @@ export class CuaDriverHost {
     }
   }
   async runningApplication(bundleId, signal) {
-    const { stdout } = await execute(this.lookupPath, [bundleId], { signal, timeout: 3000, maxBuffer: 16384 });
-    return JSON.parse(stdout);
+    signal?.throwIfAborted();
+    if (this.lookup?.pending) throw new Error('Concurrent application lookup');
+    if (!this.lookup) {
+      const child = spawn(this.lookupPath, [], { stdio: ['pipe', 'pipe', 'ignore'] });
+      const lookup = this.lookup = { child };
+      const fail = error => {
+        if (this.lookup === lookup) this.closeLookup(error);
+      };
+      child.once('error', fail);
+      child.stdin.on('error', fail);
+      child.once('exit', () => fail(new Error('Application helper exited')));
+      const lines = createInterface({ input: child.stdout });
+      lines.on('error', fail);
+      lines.on('line', line => {
+        try {
+          if (!lookup.pending || line.length > 16384) throw new Error('Unexpected application response');
+          const value = JSON.parse(line);
+          lookup.pending.resolve(value);
+          lookup.pending = null;
+        } catch (error) { fail(error); }
+      });
+    }
+    const lookup = this.lookup;
+    const abort = () => this.closeLookup(signal.reason);
+    const timer = setTimeout(() => this.closeLookup(new Error('Application lookup timeout')), 3000);
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      return await new Promise((resolve, reject) => {
+        lookup.pending = { resolve, reject };
+        lookup.child.stdin.write(JSON.stringify(bundleId) + '\n');
+      });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+  closeLookup(error = new Error('Application helper stopped')) {
+    const lookup = this.lookup;
+    this.lookup = null;
+    lookup?.pending?.reject(error);
+    lookup?.child.kill();
   }
   async call(name, args = {}, signal) {
     try {
@@ -100,6 +140,7 @@ export class CuaDriverHost {
   async stop() {
     if (this.stopping) return this.stopping;
     this.epoch++;
+    this.closeLookup();
     this.stopping = (async () => {
       // stop() also cancels a pending start in the upstream owner.
       const host = this.host;

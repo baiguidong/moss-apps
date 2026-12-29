@@ -1,3 +1,4 @@
+import { CUA_VERSION } from '../src/native/manifest.mjs';
 import { normalizeResult } from '../src/tool/result.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +37,7 @@ function fixture({ checks = ['ax_capability', 'screen_capture_capability'], reus
     processReads++;
     return [row(42, 'C:\\Apps\\editor.exe', reused && processReads >= 3 ? 'reused' : 'original')];
   } });
-  const host = { supported: true, client: {}, connection: { pid: 7, driverVersion: '0.35.4' }, async call(name, args) {
+  const host = { supported: true, client: {}, connection: { pid: 7, driverVersion: CUA_VERSION }, async call(name, args) {
     calls.push({ name, args });
     if (name === 'check_permissions') throw new Error('Legacy PowerShell integrity diagnostics are unavailable');
     const data = name === 'health_report' ? { checks: checks.map(name => ({ name, status: 'pass' })) }

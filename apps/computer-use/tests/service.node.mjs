@@ -36,6 +36,21 @@ function fixture(overrides = {}) {
   return { service: api, host, calls, observe, config: () => config };
 }
 
+test('hotkey uses press_key while preserving the approved window and delivery mode', async () => {
+  const { service, calls, observe } = fixture();
+  const state = (await observe()).structuredContent;
+  await service.invoke({ action:'hotkey', app:'com.example.app', window_id:'100',
+    snapshot_id:state.snapshot_id, keys:['cmd','shift','z'] }, session);
+  const { args } = calls.find(c => c.name === 'press_key');
+  assert.equal(args.key, 'z');
+  assert.deepEqual(args.modifiers, ['cmd','shift']);
+  assert.equal(args.pid, 42);
+  assert.equal(args.window_id, 100);
+  assert.equal(args.delivery_mode, 'background');
+  assert.ok(args.session && !args.keys);
+  assert.ok(!calls.some(c => c.name === 'hotkey'));
+});
+
 test('app grant is required even when a caller supplies a PID or foreign target', async () => {
   const { service, calls } = fixture({ requestAccess: async () => 'deny' });
   await assert.rejects(service.invoke({ action: 'click', app: 'com.example.app', pid: 9, target: { pid: 9 }, window_id: '100' }, session), /未允许/);

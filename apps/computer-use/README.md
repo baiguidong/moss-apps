@@ -1,5 +1,17 @@
 # 电脑操控 · Computer Use
 
+开发与验收参考 [0.3.0 升级方案、Moss Core 安装与真实 CDP 对比规程](docs/upgrade-0.3.0.md)。
+
+### macOS 工具链复测
+
+[0.3.0 实测数据与 Codex 对照](docs/benchmark-0.3.0.md)
+
+在 moss-apps 仓库根执行，使用相邻 moss 主仓库的 Electron 和 Host。脚本用临时密钥签名隔离副本，通过 CDP 调用测试页面、Core 工具入口和实际驱动，操作独立 AppKit 窗口。需要授予测试宿主辅助功能与屏幕录制权限。每轮输出 full、ax、type_text 毫秒数，预热两轮。不含模型推理和正式发布者验证。
+
+```sh
+node ../moss/ui/node_modules/electron/cli.js apps/computer-use/scripts/benchmark.electron.mjs --core="$PWD/../moss" --package="$PWD/artifacts/moss.computer-use/0.3.0/package-darwin-arm64" --runs=20
+```
+
 ## 连续操作
 
 模型可在 `get_window_state` 中使用 `compact: true`。返回的 `tree` 每行以数字索引开头，把该数字作为字符串传给 `element_token`，同时传入本次的 `snapshot_id`。保留旧的详细模式用于精确位置、范围和层级检查。紧凑模式仅在尺寸相同且数据更小时把 PNG 转为 JPEG。可用 `max_image_dimension` 指定长边 512 至 1440 像素，预览建议 768。操作后回读沿用这两个设置。点击坐标以返回图片为准。
@@ -18,7 +30,7 @@ macOS 动作可通过有效快照复用已核验的应用标识和唯一名称�
 
 在 Moss 中安装、启用本 App，在会话中选择“电脑操控”，并打开「插件 → 电脑操控 → 系统权限与控制」完成系统能力检查。第一次操作目标应用时，Moss 会询问本次会话或持久授权。前台键鼠单独按本次运行授权，可随时使用 Moss 的停止控制按钮。
 
-支持 Windows 10/11 x64 和 macOS 14+（Apple Silicon、Intel），固定 Cua 0.35.4。工具 ID 为 `computer_use`，模型名称为 `computer_use`。输入形如 `{"request":{"action":"list_apps"}}`。完整动作定义见 `schemas/computer-use.json`，操作指引见 `assets/instructions.md`。
+支持 Windows 10/11 x64 和 macOS 14+（Apple Silicon、Intel），固定 Cua 0.88.0。工具 ID 为 `computer_use`，模型名称为 `computer_use`。输入形如 `{"request":{"action":"list_apps"}}`。完整动作定义见 `schemas/computer-use.json`，操作指引见 `assets/instructions.md`。
 
 App 拥有 Cua 二进制、SDK、策略、窗口/快照适配、工具契约和设置页。Host API 3.3 提供可信原生入口、会话上下文、授权、全局控制占用、停止和生命周期。原生入口在 Electron 主进程加载，是可信执行域；它不具备普通 Backend 的进程隔离。主线程同步挂死或 native crash 无法由同线程定时器恢复。
 

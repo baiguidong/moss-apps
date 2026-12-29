@@ -91,6 +91,14 @@ export type ComputerUseOperation = z.infer<typeof computerUseOperationSchema>
 
 /** Cross-field addressing rules, in addition to the action-specific schema. */
 export function validateComputerUseOperation(request: ComputerUseOperation): string | undefined {
+  if (request.action === 'hotkey') {
+    const prefix = request.keys.slice(0, -1)
+    const last = request.keys[request.keys.length - 1]
+    if (!modifiers.safeParse(prefix).success || new Set(prefix).size !== prefix.length
+      || modifiers.safeParse([last]).success || !last.trim() || last.includes('+')) {
+      return 'Supply distinct modifiers followed by one non-modifier key.'
+    }
+  }
   if ('snapshot_id' in request && request.action !== 'set_value' && request.action !== 'batch') {
     const hasToken = request.element_token !== undefined
     const hasX = request.x !== undefined

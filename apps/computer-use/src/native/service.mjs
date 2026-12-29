@@ -272,10 +272,16 @@ export class ComputerUseService {
       await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
       this.guard(session, epoch);
     }
+    // Driver 0.88 folds hotkeys into press_key. Keep Moss's public contract.
+    if (input.action === 'hotkey') {
+      args.key = args.keys.at(-1);
+      args.modifiers = args.keys.slice(0, -1);
+      delete args.keys;
+    }
     const context = { key, bundleId: app.bundleId, visibleWindows, signal, session, epoch };
     const result = observing ? await this.observe(args, context, input,
       input.since && input.since === snapshot?.id ? snapshot : undefined)
-      : await this.host.call(input.action, args, signal);
+      : await this.host.call(input.action === 'hotkey' ? 'press_key' : input.action, args, signal);
     if (!observing && !result.isError && input.observe_after) {
       // The action may have closed the window. Never replay it on a failed read.
       this.guard(session, epoch);
