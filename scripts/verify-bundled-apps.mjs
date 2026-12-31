@@ -96,7 +96,7 @@ async function verify(app){
    // Exercise bundled Pandoc directly for DOCX/HTML, without starting a desktop
    // Office renderer. Session Apps deliberately no longer expose CLI run.
    const spec=platformAsset(JSON.parse(await fs.readFile(path.join(pkg,'resources/engine.json'))))
-   const pandoc=await restoreBundledAsset(path.join(pkg,'dist/engines',spec.id,spec.version,spec.executable),path.join(dataDir,'pandoc'),spec.binarySha256);await fs.chmod(pandoc,0o755)
+   const pandoc=await restoreBundledAsset(path.join(pkg,'dist/engines',spec.id,spec.version,spec.executable),path.join(dataDir,spec.executable),spec.binarySha256);await fs.chmod(pandoc,0o755)
    const docx=path.join(outputDir,'document.docx'),html=path.join(outputDir,'preview.html')
    await execute(pandoc,[file,'--to=docx','--output',docx],{timeout:180000})
    await execute(pandoc,[docx,'--to=html5','--standalone','--output',html],{timeout:180000})
