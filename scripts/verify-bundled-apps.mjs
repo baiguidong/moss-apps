@@ -23,7 +23,9 @@ if(!args.includes('--sandboxed')){
  const command = process.platform === 'linux' ? 'sudo' : process.platform === 'darwin' ? '/usr/bin/sandbox-exec' : process.execPath
  const prefix = process.platform === 'linux' ? ['-n','unshare','--net','--','sh','-c','ip link set lo up; exec "$@"','moss-offline-check']
    : process.platform === 'darwin' ? ['-p',profile] : []
- const child=spawn(command,[...prefix,process.execPath,fileURLToPath(import.meta.url),...args,'--sandboxed'],{stdio:'inherit',env:process.env})
+ const script=fileURLToPath(import.meta.url)
+ const childArgs=process.platform === 'win32' ? [script,...args,'--sandboxed'] : [...prefix,process.execPath,script,...args,'--sandboxed']
+ const child=spawn(command,childArgs,{stdio:'inherit',env:process.env})
  child.once('error',error=>{console.error(error);process.exitCode=1})
  child.once('exit',code=>{process.exitCode=code??1})
 }else{
