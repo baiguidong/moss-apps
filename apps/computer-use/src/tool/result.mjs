@@ -31,7 +31,12 @@ function controlLine(row) {
 
 function shortState(state, baseline) {
   const { snapshot_id, window_id, elements_complete, degraded_reason, screenshot_frame_valid, elements } = state
-  const header = { snapshot_id, window_id, elements_complete, degraded_reason,
+  const observations = state.observations?.map(row => ({
+    role: row.role, label: row.label, value: row.value !== row.label ? row.value : undefined,
+    parent_index: row.parent_index,
+  }))
+  const header = { snapshot_id, window_id: window_id == null ? undefined : String(window_id), observations, elements_complete, degraded_reason,
+    moss: state.moss, app: state.app, screenshot_source: state.screenshot_source,
     truncated: state.truncated || undefined, degraded: state.degraded || undefined,
     image: state.screenshot_width ? [state.screenshot_width, state.screenshot_height] : undefined,
     screenshot_frame_valid: screenshot_frame_valid === false ? false : undefined }
@@ -91,7 +96,7 @@ export function normalizeResult(data) {
   }
   for (const item of data.content || []) {
     if (compact && item.type === 'text' && !data.isError && (
-      /^window_id=\d+ pid=\d+ (?:size=\d+x\d+ )?elements=\d+ snapshot_id=s[\da-f]+\n\n\(tree is in structuredContent\.elements; pass tree_format "markdown" for the compact text rendering\)$/.test(item.text)
+      /^window_id=\d+ pid=\d+ (?:size=\d+x\d+ )?elements=\d+ (?:walk_ms=\d+ )?snapshot_id=s[\da-f]+(?: ui_tree_revision=\d+)?(?: capture_id=capture_[\da-f_]+)?\n\n\(tree is in structuredContent\.elements; pass tree_format "markdown" for the compact text rendering\)$/.test(item.text)
       || /^Invalidated snapshots s[\da-f]+: their element_tokens are stale\.$/.test(item.text)
     )) continue
     if (compact && item.type === 'image') content.push(smallerImage(item, state))

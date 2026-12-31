@@ -276,6 +276,254 @@ async function batchFixture(change = () => {}) {
   return { ...f, read, initial, batch };
 }
 
+test('open_app resolves a localized name only among discovered targets and waits for the new window', async () => {
+  const { service, host, calls } = fixture();
+  const call = host.call.bind(host);
+  let launched = false, scans = 0;
+  host.matchingApplications = async (name, ids) => {
+    assert.equal(name, '示例');
+    assert.deepEqual(ids, ['com.example.app']);
+    return ['com.example.app', 'com.not.discovered'];
+  };
+  host.call = async (name, args) => {
+    const result = await call(name, args);
+    if (name === 'list_apps') result.structuredContent.apps[0].running = launched;
+    if (name === 'launch_app') launched = true;
+    if (name === 'list_windows') result.structuredContent.windows[0].is_on_screen = ++scans > 1;
+    return result;
+  };
+  const result = await service.invoke({ action: 'open_app', app: '示例' }, session);
+  assert.equal(result.structuredContent.app, 'com.example.app');
+  assert.equal(calls.filter(c => c.name === 'launch_app').length, 1);
+  assert.equal(calls.filter(c => c.name === 'list_apps').length, 1);
+  assert.equal(calls.filter(c => c.name === 'get_window_state').length, 1);
+});
+
+test('open_app leaves multiple visible windows for explicit selection', async () => {
+  const { service, host, calls } = fixture();
+  const call = host.call.bind(host);
+  host.call = async (name, args) => {
+    const result = await call(name, args);
+    if (name === 'list_windows') result.structuredContent.windows.push({ pid: 42, window_id: 101 });
+    return result;
+  };
+  const result = await service.invoke({ action: 'open_app', app: 'Example' }, session);
+  assert.equal(result.structuredContent.windows.length, 2);
+  assert.equal(calls.some(c => c.name === 'get_window_state'), false);
+});
+
+test('retries only the read when a launch animation disagrees with the AX window size', async () => {
+  for (const settlesAt of [2, Infinity]) {
+    const { service, host, calls, observe } = fixture();
+    const call = host.call.bind(host);
+    let reads = 0;
+    host.call = async (name, args) => {
+      const result = await call(name, args);
+      if (name === 'get_window_state') {
+        const state = result.structuredContent;
+        state.window_bounds = ++reads >= settlesAt ? { width: 230, height: 408 } : { width: 46, height: 101 };
+        Object.assign(state.elements[0], { role: 'AXWindow', depth: 0, frame: { w: 230, h: 408 } });
+      }
+      return result;
+    };
+    const result = await observe();
+    assert.equal(reads, 2);
+    assert.equal(result.structuredContent.screenshot_frame_valid === false, settlesAt === Infinity);
+    assert.equal(result.structuredContent.degraded_reason, undefined);
+    assert.equal(calls.some(c => c.name === 'click'), false);
+    if (settlesAt === Infinity) await assert.rejects(service.invoke({ action: 'click', app: 'com.example.app', window_id: '100',
+      snapshot_id: result.snapshot.id, x: 2, y: 2 }, session), /截图坐标范围/);
+  }
+});
+
+test('a screen stream startup failure retries one read, without retrying input or overriding denied capture', async () => {
+  for (const mode of ['recover', 'preview', 'denied']) {
+    const { service, host, observe, calls } = fixture();
+    const call = host.call.bind(host);
+    let reads = 0, previews = 0;
+    host.call = async (name, args) => {
+      const result = await call(name, args);
+      if (name !== 'get_window_state') return result;
+      reads++;
+      if (mode === 'recover' && reads === 2) return result;
+      result.content = [{ type: 'text', text: 'Screenshot unavailable: capture_unavailable: SCScreenshotManager ' +
+        (mode === 'denied' ? 'permission denied' : '无法开始流播放') }];
+      Object.assign(result.structuredContent.elements[0], { role: 'AXWindow', depth: 0, frame: { w: 230, h: 408 } });
+      return result;
+    };
+    host.windowPreview = async () => { previews++; return { data: 'preview', width: 230, height: 408 }; };
+    const result = await observe();
+    assert.equal(reads, mode === 'denied' ? 1 : 2);
+    assert.equal(previews, mode === 'preview' ? 1 : 0);
+    assert.equal(result.snapshot.hasImage, mode !== 'denied');
+    if (mode === 'preview') {
+      assert.equal(result.snapshot.frameValid, false);
+      assert.equal(result.structuredContent.screenshot_source, 'window_preview');
+    }
+    assert.ok(!calls.some(c => c.name === 'click'));
+  }
+});
+
+test('a Stage Manager preview is scoped to the verified process and is never used for pixel clicks', async () => {
+  for (const mode of ['full', 'failed', 'moved', 'missing', 'revoked']) {
+    const { service, host, calls, observe } = fixture();
+    const call = host.call.bind(host);
+    host.call = async (name, args) => {
+      const result = await call(name, args);
+      if (name === 'get_window_state') {
+        const state = result.structuredContent;
+        state.window_bounds = { width: 47, height: 102 };
+        Object.assign(state.elements[0], { role: 'AXWindow', depth: 0, frame: { w: 230, h: 408 } });
+        if (mode === 'missing') result.content = [];
+      }
+      return result;
+    };
+    let previews = 0;
+    host.windowPreview = async query => {
+      previews++;
+      assert.deepEqual(query, { pid: 42, bundleID: 'com.example.app', windowID: 100, width: 230, height: 408 });
+      if (mode === 'failed') throw Error('Capture failed');
+      if (mode === 'moved') host.runningApplication = async () => null;
+      if (mode === 'revoked') await service.revoke('com.example.app');
+      return { width: 230, height: 408, data: 'preview' };
+    };
+    if (mode === 'moved' || mode === 'revoked') {
+      await assert.rejects(observe());
+      assert.equal(service.snapshots.size, 0);
+      continue;
+    }
+    const result = await observe();
+    assert.equal(previews, mode === 'missing' ? 0 : 1);
+    assert.equal(result.snapshot.frameValid, false);
+    assert.equal(result.content[0]?.data, mode === 'full' ? 'preview' : mode === 'failed' ? 'test-image' : undefined);
+    await assert.rejects(service.invoke({ action: 'click', app: 'com.example.app', window_id: '100',
+      snapshot_id: result.snapshot.id, x: 2, y: 2 }, session), /截图坐标范围/);
+    assert.equal(calls.filter(c => c.name === 'click').length, 0);
+  }
+});
+
+test('open_app and click_sequence rebind keypad IDs across shifted indices, read the display and finish', async () => {
+  const { service, host, calls } = fixture();
+  const call = host.call.bind(host);
+  const labels = ['全部清除', '3', '4', '5', '乘', '2', '3', '4', '等于'];
+  const buttons = ['全部清除', '乘', '4', '5', '6', '2', '3', '等于'];
+  const delivered = [];
+  let current;
+  host.call = async (name, args) => {
+    const result = await call(name, args);
+    if (name === 'click') {
+      delivered.push(current.find(x => x.element_token === args.element_token).label);
+      result.structuredContent.effect = 'unverifiable';
+    }
+    if (name === 'get_window_state') {
+      const state = result.structuredContent;
+      current = state.elements = buttons.map((label, i) => {
+        const element_index = i + (delivered.length ? 3 : 4);
+        return { label, role: 'AXButton', automation_id: 'button' + i, frame: { x: i * 50, y: 10, w: 48, h: 48 },
+          element_index, element_token: state.snapshot_id + ':' + element_index };
+      });
+    }
+    return result;
+  };
+  const read = await service.invoke({ action: 'open_app', app: 'Example' }, session);
+  assert.equal(read.snapshot.compact, true);
+  const request = { action: 'click_sequence', app: read.structuredContent.app, window_id: '100',
+    snapshot_id: read.snapshot.id, labels, finish: true };
+  const result = await service.invoke(request, session);
+  assert.deepEqual(delivered, labels);
+  assert.deepEqual(result.structuredContent.clicked, labels);
+  assert.equal(result.structuredContent.session_ended, true);
+  assert.equal(result.observation.snapshot.hasImage, true);
+  assert.equal(calls.filter(c => c.name === 'list_apps').length, 1);
+  assert.equal(calls.filter(c => c.name === 'get_window_state' && c.args.include_screenshot !== false).length, 2);
+  assert.equal(service.owner, null);
+  assert.equal(service.snapshots.size, 0);
+});
+
+test('unstable pixel geometry rechecks a named sequence locally without accepting stale IDs or retrying clicks', async () => {
+  const { service, batch, initial, calls } = await batchFixture();
+  initial.snapshot.frameValid = false;
+  const request = { action: 'click_sequence', app: batch.app, window_id: batch.window_id,
+    labels: ['Two', 'One'], snapshot_id: batch.snapshot_id, finish: true };
+  await assert.rejects(service.invoke({ ...request, snapshot_id: 'stale' }, session), /快照/);
+  assert.equal(calls.filter(c => c.name === 'click').length, 0);
+  const result = await service.invoke(request, session);
+  assert.deepEqual(result.structuredContent.clicked, request.labels);
+  assert.deepEqual(calls.filter(c => c.name === 'click').map(c => c.args.element_token),
+    ['s00000002:1', 's00000003:0']);
+});
+
+test('a follow-up takes a new snapshot after releasing control without rediscovering every app', async () => {
+  const { service, batch, calls } = await batchFixture();
+  const labels = ['One', 'Two'];
+  await service.invoke({ action: 'click_sequence', app: batch.app, window_id: batch.window_id,
+    labels, snapshot_id: batch.snapshot_id, finish: true }, session);
+  assert.equal(service.owner, null);
+  assert.equal(service.snapshots.size, 0);
+  calls.length = 0;
+  const result = await service.invoke({ action: 'continue_clicks', labels: ['Two', 'One', 'One'] }, session);
+  assert.deepEqual(result.structuredContent.clicked, ['Two', 'One', 'One']);
+  assert.equal(result.structuredContent.session_ended, true);
+  assert.equal(calls.filter(c => c.name === 'list_apps').length, 0);
+  assert.equal(calls.filter(c => c.name === 'get_window_state').length, 4);
+  assert.deepEqual(calls.filter(c => c.name === 'click').map(c => c.args.element_token),
+    ['s00000004:1', 's00000005:0', 's00000006:0']);
+  assert.equal(service.owner, null);
+});
+
+test('follow-ups cannot cross sessions, reuse a changed target or resume after stop', async () => {
+  for (const mode of ['session', 'process', 'window', 'expired', 'stop']) {
+    const { service, batch, calls, host } = await batchFixture();
+    const labels = ['One', 'Two'];
+    await service.invoke({ action: 'click_sequence', app: batch.app, window_id: batch.window_id,
+      labels, snapshot_id: batch.snapshot_id, finish: true }, session);
+    calls.length = 0;
+    if (mode === 'process') {
+      const lookup = host.runningApplication;
+      host.runningApplication = async id => ({ ...await lookup(id), started: 9123 });
+    }
+    if (mode === 'window') {
+      const call = host.call.bind(host);
+      host.call = async (name, args) => {
+        const result = await call(name, args);
+        if (name === 'list_windows') result.structuredContent.windows.push({ pid: 42, window_id: 101 });
+        return result;
+      };
+    }
+    if (mode === 'expired') service.lastSequence.time -= 610000;
+    if (mode === 'stop') { await service.stop(); service.beginTurn(session.id); }
+    await assert.rejects(service.invoke({ action: 'continue_clicks', labels },
+      mode === 'session' ? { ...session, id: 'other' } : session), /进程已变化|窗口/);
+    assert.equal(calls.filter(c => c.name === 'click').length, 0);
+  }
+});
+
+test('named clicks reject missing or ambiguous buttons before the first action and stop on replacement', async () => {
+  for (const mode of ['missing', 'ambiguous', 'id', 'frame', 'index']) {
+    const { service, batch, calls } = await batchFixture((state, n) => {
+      const target = state.elements[1];
+      if (mode !== 'index') Object.assign(target, { automation_id: 'two', frame: { x: 5, y: 8, w: 9, h: 9 } });
+      if (mode === 'ambiguous') state.elements[0].label = 'Two';
+      if (n === 2) {
+        if (mode === 'id') target.automation_id = 'replacement';
+        if (mode === 'frame') target.frame.x++;
+        if (mode === 'index') target.element_index++;
+      }
+    });
+    const request = { action: 'click_sequence', app: batch.app, window_id: batch.window_id, snapshot_id: batch.snapshot_id,
+      labels: ['One', mode === 'missing' ? 'Other' : 'Two'] };
+    if (mode === 'missing' || mode === 'ambiguous') {
+      await assert.rejects(service.invoke(request, session), /唯一定位/);
+      assert.equal(calls.filter(c => c.name === 'click').length, 0);
+    } else {
+      const result = await service.invoke(request, session);
+      assert.equal(result.structuredContent.stopped_at, 2);
+      assert.deepEqual(result.structuredContent.clicked, ['One']);
+      assert.equal(calls.filter(c => c.name === 'click').length, 1);
+    }
+  }
+});
+
 test('a batch resolves original controls to fresh tokens, combines identical evidence and carries preview settings', async () => {
   const { service, calls, batch, initial } = await batchFixture();
   const result = await service.invoke(batch, session);

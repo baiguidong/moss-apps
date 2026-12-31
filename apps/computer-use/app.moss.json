@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.computer-use",
-  "version": "0.3.0",
+  "version": "0.3.7",
   "displayName": "电脑操控",
   "category": "automation",
   "keywords": [
@@ -64,7 +64,7 @@
       {
         "id": "computer_use",
         "title": "电脑操控",
-        "description": "Observe and interact with authorized Windows and macOS application windows using screenshots and accessibility elements. Discover and launch apps, inspect windows, activate controls, enter text, send keys and shortcuts, scroll, and set supported control values. Supports native and Electron apps, with best-effort background actions and explicit foreground fallback.",
+        "description": "Control authorized Windows and macOS applications. On a follow-up use continue_clicks with the new button labels. For a new task use open_app then click_sequence. Verify actual display text and screenshot. Also supports typing, shortcuts, scrolling and individual controls.",
         "action": "computer_use",
         "execution": "native",
         "effect": "write",

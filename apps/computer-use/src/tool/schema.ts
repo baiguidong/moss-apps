@@ -29,8 +29,19 @@ const target = {
 const modifiers = z.array(z.enum(['cmd', 'shift', 'option', 'alt', 'ctrl', 'fn', 'win'])).max(5)
 const key = z.string().min(1).max(40)
   .describe('One key: return, tab, escape, up/down/left/right, space, delete, home, end, pageup, pagedown, f1-f12, or a letter/digit.')
+const labels = z.array(z.string().min(1).max(300)).min(2).max(24)
+  .describe('All exact button labels in order including repeats, never indices. Include clear and equals for a new calculation.')
 
 export const computerUseOperationSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('continue_clicks'), labels })
+    .describe('First choice for a follow-up on the previous keypad or buttons. Pass the whole new sequence. Refreshes the verified window, clicks, reads the screen and ends control in one call. No open_app needed.'),
+  z.strictObject({ action: z.literal('open_app'), ...app })
+    .describe('Start here. Open or reuse a named app and return its single visible window, compact tree, exact button labels, displayed text and screenshot in one call. No status check needed.'),
+  z.strictObject({ action: z.literal('click_sequence'), ...window,
+    snapshot_id: z.string().min(1).describe('Latest snapshot_id from open_app or get_window_state.'),
+    labels,
+    finish: z.boolean().optional().describe('True for the final sequence. Return screen evidence and end control in the same call.'),
+  }).describe('Preferred for predictable low-risk button clicks. Run the entire sequence locally in one call, recheck each button and return a final screenshot and observations. Never use for submissions or navigation.'),
   z.strictObject({ action: z.literal('status') })
     .describe('Read readiness, system permissions, authorized apps and current control owner. No other parameters.'),
   z.strictObject({ action: z.literal('list_apps'),
@@ -99,7 +110,7 @@ export function validateComputerUseOperation(request: ComputerUseOperation): str
       return 'Supply distinct modifiers followed by one non-modifier key.'
     }
   }
-  if ('snapshot_id' in request && request.action !== 'set_value' && request.action !== 'batch') {
+  if ('snapshot_id' in request && request.action !== 'set_value' && request.action !== 'batch' && request.action !== 'click_sequence') {
     const hasToken = request.element_token !== undefined
     const hasX = request.x !== undefined
     const hasY = request.y !== undefined

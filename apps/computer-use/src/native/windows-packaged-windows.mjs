@@ -37,12 +37,13 @@ public static class MossPackagedWindows {
     GetClassName(hwnd, name, name.Capacity);
     return name.ToString();
   }
-  public static Dictionary<int,List<Window>> Read() {
+  public static Dictionary<int,List<Window>> Read(int targetPid) {
     var windows = new Dictionary<int,List<Window>>();
     EnumWindows((hwnd, unused) => {
       if (!IsWindowVisible(hwnd)) return true;
       int owner;
       GetWindowThreadProcessId(hwnd, out owner);
+      if (targetPid != 0 && owner != targetPid) return true;
       string id = Identity(owner);
       if (id == null && ClassName(hwnd) == "ApplicationFrameWindow") {
         var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -66,5 +67,4 @@ public static class MossPackagedWindows {
   }
 }
 '@
-$packagedWindows = [MossPackagedWindows]::Read()
 `;

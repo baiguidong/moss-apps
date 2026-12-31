@@ -5,6 +5,100 @@
       "description": "Exactly one operation. Include only parameters declared for its action.",
       "oneOf": [
         {
+          "description": "First choice for a follow-up on the previous keypad or buttons. Pass the whole new sequence. Refreshes the verified window, clicks, reads the screen and ends control in one call. No open_app needed.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "continue_clicks"
+            },
+            "labels": {
+              "description": "All exact button labels in order including repeats, never indices. Include clear and equals for a new calculation.",
+              "minItems": 2,
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            }
+          },
+          "required": [
+            "action",
+            "labels"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Start here. Open or reuse a named app and return its single visible window, compact tree, exact button labels, displayed text and screenshot in one call. No status check needed.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "open_app"
+            },
+            "app": {
+              "description": "Exact opaque bundleId returned by list_apps (macOS Bundle ID or Windows executable/launch identity); a unique exact application name is also accepted.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "action",
+            "app"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Preferred for predictable low-risk button clicks. Run the entire sequence locally in one call, recheck each button and return a final screenshot and observations. Never use for submissions or navigation.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "click_sequence"
+            },
+            "app": {
+              "description": "Exact opaque bundleId returned by list_apps (macOS Bundle ID or Windows executable/launch identity); a unique exact application name is also accepted.",
+              "type": "string",
+              "minLength": 1
+            },
+            "window_id": {
+              "description": "Exact window_id from list_windows, kept as a decimal string.",
+              "type": "string",
+              "pattern": "^[1-9]\\d*$"
+            },
+            "snapshot_id": {
+              "description": "Latest snapshot_id from open_app or get_window_state.",
+              "type": "string",
+              "minLength": 1
+            },
+            "labels": {
+              "description": "All exact button labels in order including repeats, never indices. Include clear and equals for a new calculation.",
+              "minItems": 2,
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "finish": {
+              "description": "True for the final sequence. Return screen evidence and end control in the same call.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action",
+            "app",
+            "window_id",
+            "snapshot_id",
+            "labels"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "Read readiness, system permissions, authorized apps and current control owner. No other parameters.",
           "type": "object",
           "properties": {

@@ -1,5 +1,14 @@
 import { test, expect } from 'bun:test'
 import { normalizeResult } from './result.mjs'
+test('compact observations keep display-only text visible without inventing clickable tokens', () => {
+  const state = { snapshot_id: 's00000001', elements: [{ role: 'AXButton', label: '2', element_index: 0 }],
+    observations: [{ role: 'AXStaticText', label: '345×623', value: '345×623', parent_index: 1, frame: { x: 5 } },
+      { role: 'AXStaticText', value: '214,935', parent_index: 2 }] }
+  const data = normalizeResult({ snapshot: { aliases: new Map() }, structuredContent: state })
+  expect(JSON.parse(data.content[0].text).observations).toEqual([
+    { role: 'AXStaticText', label: '345×623', parent_index: 1 }, { role: 'AXStaticText', value: '214,935', parent_index: 2 },
+  ])
+})
 test('compact tree preserves validity warnings and suppresses only redundant messages', () => {
   const result = normalizeResult({
     snapshot: { aliases: new Map([['2','s00000001:2']]) },
@@ -13,6 +22,14 @@ test('compact tree preserves validity warnings and suppresses only redundant mes
     elements_complete: false, screenshot_frame_valid: false, tree: '2 AXButton Increment disabled selected',
   })
   expect(result.content[1].text).toBe('Warning: target window moved')
+})
+test('compact mode removes 0.88 metadata echoes but keeps warnings', () => {
+  const line = 'window_id=123 pid=44 size=230x408 elements=46 walk_ms=22 snapshot_id=s00000001 ui_tree_revision=123 capture_id=capture_abc_001\n\n(tree is in structuredContent.elements; pass tree_format "markdown" for the compact text rendering)'
+  const result = normalizeResult({ snapshot: { aliases: new Map() }, structuredContent: { elements: [], window_id: 123 },
+    content: [{ type: 'text', text: line }, { type: 'text', text: line + '\nWarning' }] })
+  expect(result.content).toHaveLength(2)
+  expect(JSON.parse(result.content[0].text).window_id).toBe('123')
+  expect(result.content[1].text).toContain('Warning')
 })
 test('compact changes report removal and new values without repeating unchanged controls', () => {
   const rows = Array.from({ length: 8 }, (_, element_index) => ({ element_index, role: 'AXButton', label: 'Control '+element_index }))

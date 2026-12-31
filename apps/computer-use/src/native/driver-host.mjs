@@ -1,8 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
+import { ApplicationLookup } from './application-lookup.mjs';
 import { CUA_VERSION, CUA_HOST_BUNDLE_ID, CUA_ARTIFACTS } from './manifest.mjs';
 
 
@@ -87,47 +86,28 @@ export class CuaDriverHost {
     }
   }
   async runningApplication(bundleId, signal) {
-    signal?.throwIfAborted();
-    if (this.lookup?.pending) throw new Error('Concurrent application lookup');
-    if (!this.lookup) {
-      const child = spawn(this.lookupPath, [], { stdio: ['pipe', 'pipe', 'ignore'] });
-      const lookup = this.lookup = { child };
-      const fail = error => {
-        if (this.lookup === lookup) this.closeLookup(error);
-      };
-      child.once('error', fail);
-      child.stdin.on('error', fail);
-      child.once('exit', () => fail(new Error('Application helper exited')));
-      const lines = createInterface({ input: child.stdout });
-      lines.on('error', fail);
-      lines.on('line', line => {
-        try {
-          if (!lookup.pending || line.length > 16384) throw new Error('Unexpected application response');
-          const value = JSON.parse(line);
-          lookup.pending.resolve(value);
-          lookup.pending = null;
-        } catch (error) { fail(error); }
-      });
-    }
-    const lookup = this.lookup;
-    const abort = () => this.closeLookup(signal.reason);
-    const timer = setTimeout(() => this.closeLookup(new Error('Application lookup timeout')), 3000);
-    signal?.addEventListener('abort', abort, { once: true });
-    try {
-      return await new Promise((resolve, reject) => {
-        lookup.pending = { resolve, reject };
-        lookup.child.stdin.write(JSON.stringify(bundleId) + '\n');
-      });
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
+    this.helper ??= new ApplicationLookup(this.lookupPath);
+    return this.helper.read(bundleId, signal);
+  }
+  async matchingApplications(name, bundleIDs, signal) {
+    this.helper ??= new ApplicationLookup(this.lookupPath);
+    return this.helper.read({ name, bundleIDs }, signal);
+  }
+  async windowPreview(query, signal) {
+    if (this.previewUnavailable) return null;
+    this.previewHelper ??= new ApplicationLookup(this.lookupPath, [], 1200, 5 * 1024 * 1024);
+    try { return await this.previewHelper.read(query, signal); }
+    catch (error) {
+      if (!signal?.aborted) this.previewUnavailable = true;
+      throw error;
     }
   }
-  closeLookup(error = new Error('Application helper stopped')) {
-    const lookup = this.lookup;
-    this.lookup = null;
-    lookup?.pending?.reject(error);
-    lookup?.child.kill();
+  closeLookup() {
+    this.helper?.stop();
+    this.helper = null;
+    this.previewHelper?.stop();
+    this.previewHelper = null;
+    this.previewUnavailable = false;
   }
   async call(name, args = {}, signal) {
     try {

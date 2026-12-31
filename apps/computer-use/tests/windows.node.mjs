@@ -8,6 +8,24 @@ import { DesktopControlSession } from '@moss/app-runtime/desktop-control';
 
 const row = (pid, executable = 'C:\\Apps\\editor.exe', started = '2026-10-11T01:00:00Z') => ({ pid, executable, started });
 const canonicalize = async value => typeof value === 'string' && /^[a-z]:\\[^"\r\n]*\.exe$/i.test(value) ? value.toLowerCase() : null;
+
+test('Windows native process probe reuses one helper and validates a live process', { skip: process.platform !== 'win32' }, async () => {
+  const apps = new WindowsApps();
+  try {
+    const current = (await apps.processes()).find(p => p.pid === process.pid);
+    assert.ok(current);
+    const child = apps.probe.lookup.child;
+    const checked = await apps.verify(current);
+    assert.equal(checked.pid, process.pid);
+    assert.equal(apps.probe.lookup.child, child);
+    await assert.rejects(apps.verify({ ...current, started: 'replaced' }), /进程已变化/);
+    apps.stop();
+    assert.equal(child.killed, true);
+  } finally {
+    apps.stop();
+  }
+});
+
 test('Windows binds null-ID and UWP running processes by executable, never shortcut basename', async () => {
   const apps = new WindowsApps({ readStartApps: async () => [], readProcesses: async () => [row(42), row(43), row(44, 'C:\\Other\\editor.exe')], canonicalize });
   const result = await apps.list([
@@ -102,6 +120,42 @@ test('Windows refuses an observed HWND when its PID was recycled before observat
   const [app] = await service.listApps();
   await assert.rejects(service.invoke({ action: 'get_window_state', app: app.bundleId, window_id: '123' }, session), /不属于|进程已变化/);
   assert.equal(calls.some(c => c.name === 'get_window_state'), false);
+});
+
+test('Windows reads one desktop inventory and revalidates the exact PID for repeated UIA clicks', async () => {
+  const { host, service, session, calls } = fixture();
+  const probed = [];
+  let startMenus = 0, snapshot = 0;
+  service.windowsApps = new WindowsApps({
+    canonicalize,
+    readStartApps: async () => { startMenus++; return []; },
+    readProcesses: async (signal, pid) => { probed.push(pid); return [row(42)]; },
+  });
+  const call = host.call.bind(host);
+  host.call = async (name, args) => {
+    const result = await call(name, args);
+    if (name === 'get_window_state') {
+      const id = 's' + (++snapshot).toString(16).padStart(8, '0');
+      result.structuredContent = { snapshot_id: id,
+        elements: ['1', '2', '3', 'Multiply', '8', 'Equals', 'Clear'].map((label, i) => ({
+          role: 'Button', label, element_index: i, element_token: id + ':' + i, enabled: true,
+        })) };
+    }
+    if (name === 'click') result.structuredContent = { route: 'accessibility', effect: 'unverifiable' };
+    return result;
+  };
+  const initial = await service.invoke({ action: 'open_app', app: 'editor.exe' }, session);
+  const labels = ['Clear', '1', '2', '3', 'Multiply', '2', '3', '8', 'Equals'];
+  const first = await service.invoke({ action: 'click_sequence', app: initial.structuredContent.app,
+    window_id: '123', snapshot_id: initial.snapshot.id, labels, finish: true }, session);
+  assert.deepEqual(first.structuredContent.clicked, labels);
+  const next = await service.invoke({ action: 'continue_clicks', labels }, session);
+  assert.deepEqual(next.structuredContent.clicked, labels);
+  assert.equal(startMenus, 1);
+  assert.equal(probed.filter(pid => !pid).length, 1);
+  assert.ok(probed.filter(pid => pid === 42).length >= 36);
+  assert.equal(calls.filter(c => c.name === 'click').length, 18);
+  assert.equal(calls.filter(c => c.name === 'list_apps').length, 1);
 });
 
 test('discovery and status keep their data in the first normalized text block with timing metadata', async () => {

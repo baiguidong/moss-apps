@@ -8,6 +8,9 @@ const window = { app: 'com.example.app', window_id: '42' }
 const snapshot = { ...window, snapshot_id: 's00000001' }
 const token = { element_token: 's00000001:2' }
 const validOperations: ComputerUseOperation[] = [
+  { action: 'open_app', app: 'Calculator' },
+  { action: 'continue_clicks', labels: ['All Clear', '2', 'Plus', '2', 'Equals'] },
+  { action: 'click_sequence', ...snapshot, labels: ['全部清除', '3', '4', '5', '乘', '2', '3', '4', '等于'], finish: true },
   { action: 'status' },
   { action: 'list_apps', query: 'Example' },
   { action: 'launch_app', app: window.app },
@@ -49,6 +52,13 @@ test('every exposed action passes the same model and runtime contract', () => {
 
 test('both contracts reject extra fields, missing action parameters and host identity injection', () => {
   const invalidOperations = [
+    { action: 'open_app', app: 'Calculator', pid: 123 },
+    { action: 'continue_clicks', labels: ['A', 'B'], app: 'other' },
+    { action: 'continue_clicks', labels: ['A', 'B'], snapshot_id: 's00000001' },
+    { action: 'click_sequence', ...snapshot, labels: ['1'] },
+    { action: 'click_sequence', ...snapshot, labels: Array(25).fill('2') },
+    { action: 'click_sequence', ...snapshot, labels: ['A', 'B'], foreground: true },
+    { action: 'click_sequence', ...window, labels: ['A', 'B'] },
     { action: 'list_apps', include_screenshot: true },
     { action: 'end_session', app: window.app },
     { action: 'status', window_id: '42' },

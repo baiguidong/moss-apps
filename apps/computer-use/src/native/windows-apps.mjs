@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { ApplicationLookup } from './application-lookup.mjs';
 import { packagedWindowProbe } from './windows-packaged-windows.mjs';
 
 const execute = promisify(execFile);
@@ -19,15 +20,24 @@ async function runPowerShell(script, signal) {
   return Array.isArray(rows) ? rows : [rows];
 }
 
-export async function readWindowsProcesses(signal) {
-  const script = `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+// Only a numeric PID crosses stdin. PID 0 enumerates processes for discovery.
+// Compile the window probe just once, then re-check the live PID on every read.
+const probeScript = `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 ${packagedWindowProbe}
-@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.CreationDate } | ForEach-Object {
-  @{ pid = [int]$_.ProcessId; executable = $_.ExecutablePath; started = $_.CreationDate.ToUniversalTime().ToString('o'); windows = $packagedWindows[[int]$_.ProcessId] }
-}) | ConvertTo-Json -Depth 4 -Compress`;
-  return runPowerShell(script, signal);
-}
+while ($null -ne ($line = [Console]::ReadLine())) {
+  $targetPid = [int]::Parse($line)
+  $packagedWindows = [MossPackagedWindows]::Read($targetPid)
+  $processes = if ($targetPid) { Get-Process -Id $targetPid -ErrorAction SilentlyContinue } else { Get-Process }
+  $rows = @(foreach ($proc in $processes) {
+    try {
+      if ($proc.Path -and $proc.StartTime) {
+        @{ pid = $proc.Id; executable = $proc.Path; started = $proc.StartTime.ToUniversalTime().ToString('o'); windows = $packagedWindows[$proc.Id] }
+      }
+    } catch { continue } finally { $proc.Dispose() }
+  })
+  [Console]::WriteLine((ConvertTo-Json -InputObject $rows -Depth 4 -Compress))
+}`;
 
 export async function readWindowsStartApps(signal) {
   const script = `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -45,12 +55,18 @@ export async function canonicalExecutable(value) {
 }
 
 export class WindowsApps {
-  constructor({ readProcesses = readWindowsProcesses, readStartApps = readWindowsStartApps, canonicalize = canonicalExecutable } = {}) {
+  constructor({ readProcesses, readStartApps = readWindowsStartApps, canonicalize = canonicalExecutable } = {}) {
+    if (!readProcesses) {
+      this.probe = new ApplicationLookup(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
+        Buffer.from(probeScript, 'utf16le').toString('base64')], 10000, 8 * 1024 * 1024);
+      readProcesses = (signal, pid = 0) => this.probe.read(pid, signal);
+    }
     Object.assign(this, { readProcesses, readStartApps, canonicalize });
   }
-  async processes(signal) {
+  stop() { this.probe?.stop(); }
+  async processes(signal, pid) {
     const result = [];
-    for (const row of await this.readProcesses(signal)) {
+    for (const row of await this.readProcesses(signal, pid)) {
       if (!Number.isSafeInteger(row.pid) || row.pid <= 0 || typeof row.started !== 'string' || !row.started) continue;
       const executable = await this.canonicalize(row.executable);
       if (executable) result.push({ pid: row.pid, executable, started: row.started, windows: row.windows || [] });
@@ -106,12 +122,13 @@ export class WindowsApps {
     return [...apps.values()];
   }
   async verify(process, signal, aumid, hwnd) {
-    const current = (await this.processes(signal)).find(p => p.pid === process.pid);
+    const current = (await this.processes(signal, process.pid)).find(p => p.pid === process.pid);
     if (!current || current.executable !== process.executable || current.started !== process.started) {
       throw new Error('应用进程已变化，请重新列出应用和窗口。');
     }
     if (aumid && !current.windows.some(w => w.aumid === aumid && w.hwnd === hwnd)) {
       throw new Error('目标窗口所属应用已变化，请重新列出窗口。');
     }
+    return current;
   }
 }

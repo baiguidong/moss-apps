@@ -1,4 +1,5 @@
 import { WindowsApps } from './windows-apps.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { runBatch, windowSetChanged } from './batch.mjs';
 import { CUA_VERSION, CUA_HOST_BUNDLE_ID } from './manifest.mjs';
 const fields = {
@@ -10,7 +11,7 @@ const fields = {
   scroll: ['element_token', 'x', 'y', 'direction', 'amount', 'by'],
   set_value: ['element_token', 'value'],
 };
-const actions = new Set(['status', 'list_apps', 'launch_app', 'list_windows', 'end_session', 'batch', ...Object.keys(fields)]);
+const actions = new Set(['status', 'list_apps', 'launch_app', 'open_app', 'list_windows', 'end_session', 'batch', 'click_sequence', 'continue_clicks', ...Object.keys(fields)]);
 const errorText = e => e?.inner?.reason || e?.message || String(e);
 export function structured(result) {
   if (result?.isError) throw new Error(result.content?.filter(c => c.type === 'text').map(c => c.text).join('\n') || 'Cua 操作失败。');
@@ -26,6 +27,25 @@ function visibleWindowIds(windows, pid) {
   return new Set(windows.filter(w => w.pid === pid && w.is_on_screen !== false).map(w => w.window_id));
 }
 
+function packagedWindowIds(process, aumid) {
+  return new Set(process.windows.filter(w => w.aumid === aumid).map(w => w.hwnd));
+}
+
+function windowFrame(state) {
+  return state?.elements?.find(row => row.role === 'AXWindow' && row.depth === 0)?.frame;
+}
+
+function mismatchedFrame(state) {
+  const root = windowFrame(state);
+  const bounds = state?.window_bounds;
+  if (root && bounds && (Math.abs(root.w - bounds.width) > 4 || Math.abs(root.h - bounds.height) > 4)) return root;
+}
+
+function streamFailed(result) {
+  return !result.isError && !result.content?.some(c => c.type === 'image') &&
+    result.content?.some(c => c.type === 'text' &&
+      /^Screenshot unavailable: capture_unavailable: .*SCScreenshotManager.*(?:-3811|无法开始流播放|failed to start streaming)/i.test(c.text));
+}
 
 export class ComputerUseService {
   constructor({ host, control, expectedBundleId = CUA_HOST_BUNDLE_ID, platform = process.platform, windowsApps = new WindowsApps() }) {
@@ -97,7 +117,9 @@ export class ComputerUseService {
   }
 
   invalidateTargets() {
+    this.lastSequence = null;
     this.macApps = null;
+    this.windowsApps.stop?.();
     this.snapshots.clear();
   }
 
@@ -116,15 +138,52 @@ export class ComputerUseService {
     }
   }
 
-  async observe(args, { key, bundleId, visibleWindows, signal, session, epoch }, options, baseline) {
-    const result = await this.host.call('get_window_state', {
+  async observe(args, { key, bundleId, visibleWindows, signal, session, epoch, targetApp }, options, baseline) {
+    const read = () => this.host.call('get_window_state', {
       ...args, tree_format: 'elements',
       max_elements: Math.min(Math.max(Number(args.max_elements) || 600, 1), 1500),
       max_depth: Math.min(Math.max(Number(args.max_depth) || 25, 1), 40),
       timeout_ms: 5000, max_image_dimension: options.max_image_dimension ?? 1440,
     }, signal);
+    let result = await read();
     this.guard(session, epoch);
     this.snapshots.clear();
+    // Stage Manager can keep background windows transformed indefinitely.
+    // Retry a changing frame once, never input. An independent preview is
+    // visual evidence only: it does not share the driver's pixel space.
+    if (this.platform === 'darwin' && args.include_screenshot !== false && !result.isError) {
+      if (streamFailed(result) || (mismatchedFrame(result.structuredContent) && options.action === 'get_window_state')) {
+        await delay(100, undefined, { signal });
+        this.guard(session, epoch);
+        await this.verifyMacApp(targetApp, signal);
+        this.guard(session, epoch);
+        result = await read();
+        this.guard(session, epoch);
+      }
+      const state = result.structuredContent;
+      const missingStream = streamFailed(result);
+      const frame = !result.isError && (missingStream ? windowFrame(state) : mismatchedFrame(state));
+      if (frame) {
+        state.screenshot_frame_valid = false;
+        const image = result.content?.find(c => c.type === 'image' && c.data);
+        if ((image || missingStream) && this.permissions?.screenRecording && this.host.windowPreview &&
+            frame.w > 0 && frame.h > 0 && !state.degraded && !state.degraded_reason) {
+          const scale = Math.min(1, (options.max_image_dimension ?? 1440) / Math.max(frame.w, frame.h));
+          const query = { bundleID: bundleId, pid: args.pid, windowID: args.window_id,
+            width: Math.round(frame.w * scale), height: Math.round(frame.h * scale) };
+          const preview = await this.host.windowPreview(query, signal).catch(() => null);
+          this.guard(session, epoch);
+          await this.verifyMacApp(targetApp, signal);
+          this.guard(session, epoch);
+          if (preview?.data && preview.width === query.width && preview.height === query.height) {
+            const replacement = { type: 'image', mimeType: 'image/jpeg', data: preview.data };
+            if (image) Object.assign(image, replacement);
+            else result.content.push(replacement);
+            Object.assign(state, { screenshot_width: preview.width, screenshot_height: preview.height, screenshot_source: 'window_preview' });
+          }
+        }
+      }
+    }
     if (!result.isError) {
       const state = structured(result);
       const hasImage = result.content?.some(c => c.type === 'image') === true;
@@ -136,7 +195,7 @@ export class ComputerUseService {
         && elements.every(e => Number.isSafeInteger(e.element_index) && e.element_index >= 0 && e.element_index < 1e8 && e.element_token)
         && new Set(elements.map(e => e.element_index)).size === elements.length;
       const comparable = indexed && !args.query && !state.degraded && !state.degraded_reason && !state.truncated;
-      const snapshot = { id: state.snapshot_id, bundleId, visibleWindows, captureId: state.capture_id, time: Date.now(),
+      const snapshot = { id: state.snapshot_id, key, bundleId, targetApp, visibleWindows, captureId: state.capture_id, time: Date.now(),
         hasImage, frameValid: state.screenshot_frame_valid,
         compact: !!options.compact, max_image_dimension: options.max_image_dimension,
         aliases: indexed && options.compact ? new Map(elements.map(e => [String(e.element_index), e.element_token])) : undefined,
@@ -157,16 +216,50 @@ export class ComputerUseService {
       return { structuredContent: status, content: [] };
     }
     if (input.action === 'end_session') { await this.control.finish(session.id); return { content: [{ type: 'text', text: '控制已结束。' }] }; }
-    return this.control.run(session, outerSignal, async (signal, epoch) => {
+    const followUp = input.action === 'continue_clicks';
+    const sequence = input.action === 'click_sequence' || followUp;
+    const response = await this.control.run(session, outerSignal, async (signal, epoch) => {
       this.owner.action = input.action;
       try {
+        const prior = this.lastSequence;
+        this.lastSequence = null;
         await this.ensureReady(session, epoch);
-        const batch = input.action === 'batch';
+        const batch = input.action === 'batch' || sequence;
         const execute = request => this.execute(request, session, signal, epoch, batch);
-        const result = batch
-          ? await runBatch(input, this.snapshots.values().next().value, execute)
-          : await execute(input);
+        let result;
+        if (followUp) {
+          result = await this.continueClicks(input.labels, prior, session, signal, epoch, execute);
+        } else if (batch) {
+          let initial = this.snapshots.values().next().value;
+          let request = input;
+          if (sequence && initial?.frameValid === false && initial.elements &&
+            initial.id === input.snapshot_id && Date.now() - initial.time <= 60_000) {
+            // Rebind by exact labels on a fresh AX read before any input.
+            const fresh = await execute({ app: input.app, window_id: input.window_id, action: 'get_window_state',
+              include_screenshot: false, compact: true, max_image_dimension: initial.max_image_dimension });
+            if (!fresh.snapshot?.elements || initial.key !== fresh.snapshot.key ||
+              windowSetChanged(initial.visibleWindows, fresh.snapshot.visibleWindows)) {
+              this.snapshots.clear();
+              throw new Error('窗口或进程已变化，未点击。请使用 open_app 重新观察。');
+            }
+            initial = fresh.snapshot;
+            request = { ...input, snapshot_id: initial.id };
+          }
+          result = await runBatch(request, initial, execute);
+        } else if (input.action === 'open_app') {
+          result = await this.openApp(input.app, session, signal, epoch);
+        } else {
+          result = await execute(input);
+        }
         if (batch && result.isError) this.snapshots.clear();
+        if (sequence && !result.isError && result.observation?.snapshot?.elements) {
+          // Keep only a target identity. No images, controls, grants, snapshot
+          // tokens or foreground privileges survive the end of the run.
+          const { key, targetApp, visibleWindows, time } = result.observation.snapshot;
+          this.lastSequence = { key, targetApp, visibleWindows, time, sessionId: session.id,
+            window_id: followUp ? prior.window_id : input.window_id };
+          result.structuredContent.follow_up = 'Same window: call continue_clicks with just the new labels. It re-observes locally.';
+        }
         this.phase = 'ready'; this.error = '';
         return result;
       } catch (error) {
@@ -175,19 +268,101 @@ export class ComputerUseService {
         throw error;
       }
     });
+    if (!response.isError && sequence && (followUp || input.finish === true)) {
+      try {
+        await this.control.finish(session.id);
+        response.structuredContent.session_ended = true;
+      } catch (error) {
+        response.structuredContent.end_session_error = errorText(error);
+      }
+    }
+    return response;
   }
 
-  async execute(input, session, signal, epoch, batch) {
+  async continueClicks(labels, prior, session, signal, epoch, execute) {
+    if (!prior || prior.sessionId !== session.id || Date.now() - prior.time > 600_000) {
+      throw new Error('当前会话没有可继续的窗口，请使用 open_app 重新观察。');
+    }
+    const target = { app: prior.targetApp.bundleId, window_id: prior.window_id };
+    const read = await this.execute({ ...target, action: 'get_window_state', compact: true,
+      include_screenshot: false, max_image_dimension: 768 }, session, signal, epoch, false, [prior.targetApp]);
+    const initial = read.snapshot;
+    if (!initial?.elements || initial.key !== prior.key || windowSetChanged(initial.visibleWindows, prior.visibleWindows)) {
+      this.snapshots.clear();
+      throw new Error('窗口或进程已变化，未点击。请使用 open_app 重新观察。');
+    }
+    return runBatch({ action: 'click_sequence', ...target, snapshot_id: initial.id, labels }, initial, execute);
+  }
+
+  async openApp(name, session, signal, epoch) {
+    const run = (input, apps) => this.execute(input, session, signal, epoch, false, apps);
+    let apps = await this.listApps(signal);
     this.guard(session, epoch);
-    // Reuse discovery within a run, never as proof of a live process.
+    let matches = apps.filter(row => row.bundleId === name || row.name === name ||
+      (this.platform === 'win32' && row.name.split(' · ')[0] === name));
+    if (!matches.length && this.platform === 'darwin' && this.host.matchingApplications) {
+      const ids = await this.host.matchingApplications(name, apps.map(row => row.bundleId), signal);
+      this.guard(session, epoch);
+      matches = apps.filter(row => ids.includes(row.bundleId));
+    }
+    const running = matches.filter(row => row.running);
+    let app = running.length === 1 ? running[0] : matches.length === 1 ? matches[0] : null;
+    if (!app) throw new Error('未找到唯一的目标应用，请先 list_apps，再指定准确的 bundleId。');
+    const opening = !app.running;
+    if (!app.running) {
+      const launch = await run({ action: 'launch_app', app: app.bundleId }, apps);
+      if (launch.isError) return launch;
+      const launched = app;
+      app = null;
+      const attempts = this.platform === 'darwin' ? 12 : 4;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (attempt) await delay(150, undefined, { signal });
+        this.guard(session, epoch);
+        if (this.platform === 'darwin') {
+          const identity = await this.host.runningApplication(launched.bundleId, signal);
+          this.guard(session, epoch);
+          if (!identity) continue;
+          app = { ...launched, running: true, pid: identity.pid, identity };
+          apps = [app];
+          break;
+        }
+        apps = await this.listApps(signal);
+        this.guard(session, epoch);
+        app = apps.find(a => a.running && (a.bundleId === launched.bundleId ||
+          (launched.launch?.aumid && a.aumid === launched.launch.aumid)));
+        if (app) break;
+      }
+      if (!app) return launch;
+    }
+    const target = { app: app.bundleId };
+    let result, windows;
+    for (let attempt = 0; ; attempt++) {
+      result = await run({ ...target, action: 'list_windows' }, apps);
+      windows = structured(result).windows.filter(w => w.is_on_screen !== false && !w.layer);
+      if (windows.length || !opening || attempt === 4) break;
+      await delay(150, undefined, { signal });
+    }
+    if (windows.length !== 1) {
+      return { content: [], structuredContent: { ...target, windows: result.structuredContent.windows } };
+    }
+    const state = await run({ ...target, action: 'get_window_state', window_id: String(windows[0].window_id),
+      compact: true, max_image_dimension: 768 }, apps);
+    if (!state.isError) state.structuredContent.app = app.bundleId;
+    return state;
+  }
+
+  async execute(input, session, signal, epoch, batch, discovered) {
+    this.guard(session, epoch);
+    // Reuse discovery only for routing, never as proof of a live process.
     const mac = this.platform === 'darwin';
-    const bound = mac && input.snapshot_id ? this.snapshots.values().next().value : undefined;
+    const bound = input.snapshot_id ? this.snapshots.values().next().value : undefined;
     const pinnedId = bound && bound.id === input.snapshot_id && Date.now() - bound.time <= 60_000
       ? bound.bundleId : undefined;
     const known = mac && input.action !== 'list_apps' && input.action !== 'launch_app'
       && this.macApps?.some(a => a.running && (a.bundleId === input.app
         || (a.bundleId === pinnedId && a.name === input.app)));
-    const apps = known ? this.macApps : await this.listApps(signal);
+    const pinned = !mac && pinnedId && input.app === pinnedId ? bound.targetApp : undefined;
+    const apps = discovered ?? (known ? this.macApps : pinned ? [pinned] : await this.listApps(signal));
     this.guard(session, epoch);
     if (mac) this.macApps = apps;
     if (input.action === 'list_apps') {
@@ -215,7 +390,15 @@ export class ComputerUseService {
     }
     const previous = app;
     if (mac) await this.verifyMacApp(app, signal);
-    else app = (await this.listApps(signal)).find(a => a.bundleId === previous.bundleId && a.running);
+    else if (!pinned) {
+      const live = [];
+      for (const process of previous.processes) {
+        const current = await this.windowsApps.verify(process, signal);
+        this.guard(session, epoch);
+        if (!app.aumid || current.windows.some(w => w.aumid === app.aumid)) live.push(current);
+      }
+      app = live.length ? { ...previous, processes: live } : null;
+    }
     this.guard(session, epoch);
     if (!app) throw new Error('应用未运行或进程已变化，请重新列出应用和窗口，必要时先 launch_app。');
     const processes = app.processes || [{ pid: app.pid }];
@@ -242,7 +425,7 @@ export class ComputerUseService {
       app.identity?.executable, windowId]);
     const observing = input.action === 'get_window_state';
     const snapshot = this.snapshots.get(key);
-    const visibleWindows = mac && (observing || batch) ? visibleWindowIds(allWindows, selectedProcess.pid) : undefined;
+    const visibleWindows = visibleWindowIds(allWindows, selectedProcess.pid);
     if (!observing) {
       if (!snapshot || snapshot.id !== input.snapshot_id || Date.now() - snapshot.time > 60_000) throw new Error('需要先获取当前窗口的新快照，再使用它的 snapshot_id 执行动作。');
       if (batch && windowSetChanged(snapshot.visibleWindows, visibleWindows)) throw new Error('应用可见窗口已变化，已停止批量操作。');
@@ -269,7 +452,10 @@ export class ComputerUseService {
     if (this.platform === 'win32') {
       if (args.action === 'press') delete args.action;
       if (args.action && !['invoke', 'expand'].includes(args.action)) throw new Error('Windows 元素动作仅支持 invoke 或 expand。');
-      await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
+      const current = await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
+      if (app.aumid && batch && windowSetChanged(packagedWindowIds(current, app.aumid), packagedWindowIds(selectedProcess, app.aumid))) {
+        throw new Error('应用可见窗口已变化，已停止批量操作。');
+      }
       this.guard(session, epoch);
     }
     // Driver 0.88 folds hotkeys into press_key. Keep Moss's public contract.
@@ -278,7 +464,7 @@ export class ComputerUseService {
       args.modifiers = args.keys.slice(0, -1);
       delete args.keys;
     }
-    const context = { key, bundleId: app.bundleId, visibleWindows, signal, session, epoch };
+    const context = { key, bundleId: app.bundleId, targetApp: app, visibleWindows, signal, session, epoch };
     const result = observing ? await this.observe(args, context, input,
       input.since && input.since === snapshot?.id ? snapshot : undefined)
       : await this.host.call(input.action === 'hotkey' ? 'press_key' : input.action, args, signal);
@@ -287,7 +473,10 @@ export class ComputerUseService {
       this.guard(session, epoch);
       try {
         if (mac) await this.verifyMacApp(app, signal);
-        else await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
+        else {
+          const current = await this.windowsApps.verify(selectedProcess, signal, app.aumid, windowId);
+          selectedProcess.windows = current.windows;
+        }
         this.guard(session, epoch);
         const target = { pid: selectedProcess.pid, session: cuaSession };
         const data = structured(await this.host.call('list_windows', target, signal));
@@ -295,7 +484,8 @@ export class ComputerUseService {
         if (!data.windows?.some(w => w.pid === target.pid && String(w.window_id) === String(windowId))) {
           throw new Error('原窗口已关闭或归属已变化。');
         }
-        if (mac) context.visibleWindows = visibleWindowIds(data.windows, target.pid);
+        context.visibleWindows = visibleWindowIds(data.windows.filter(w => !app.aumid ||
+          selectedProcess.windows.some(binding => binding.hwnd === Number(w.window_id) && binding.aumid === app.aumid)), target.pid);
         const observation = await this.observe({ ...target, window_id: windowId,
           include_screenshot: input.observe_after === 'full' }, context, snapshot,
           input.observe_after === 'diff' ? snapshot : undefined);
@@ -311,7 +501,11 @@ export class ComputerUseService {
   }
   async finish(runId) {
     try { if (this.host.client) await this.host.call('end_session', { session: runId }); }
-    finally { this.invalidateTargets(); }
+    finally {
+      this.macApps = null;
+      this.snapshots.clear();
+      if (!this.lastSequence) this.windowsApps.stop?.();
+    }
   }
   async stop() {
     this.invalidateTargets(); this.captureVerified = false; this.permissions = null;
