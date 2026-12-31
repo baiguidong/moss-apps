@@ -5,7 +5,8 @@
   "description": "在主会话中创作、修改和转换文档，生成 Word、PDF、HTML 与电子书。",
   "platforms": [
     "darwin-arm64",
-    "linux-x64"
+    "linux-x64",
+    "win32-x64"
   ],
   "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/document-converter",
   "repository": "https://github.com/baiguidong/moss-apps",

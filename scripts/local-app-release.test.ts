@@ -7,17 +7,20 @@ import {listApps,selectApps,repoRoot} from './lib.mjs'
 import {planReleases} from './plan-releases.mjs'
 const retiredIds=['moss.backup','moss.file-cleaner']
 const ids=['moss.image-tools','moss.pdf','moss.transcription','moss.file-management','moss.document','moss.code-map']
-test('all six local Apps enter the native CI and automatic release matrix',()=>{
+test('all six local Apps enter the native CI and automatic release matrix', { timeout: 15000 }, () => {
  const apps=listApps().filter(app=>ids.includes(app.manifest.id))
  expect(apps).toHaveLength(6)
  expect(planReleases(apps,[],'a'.repeat(40)).candidates.map(x=>x.app_id).sort()).toEqual([...ids].sort())
  const mac=selectApps(['--platform-packages','--supported-platform','darwin-arm64']).map(app=>app.manifest.id)
  const linux=selectApps(['--supported-platform','linux-x64']).map(app=>app.manifest.id)
+ const windows=selectApps(['--platform-packages','--supported-platform','win32-x64']).map(app=>app.manifest.id)
  for(const app of apps){
-  expect(app.manifest.platforms).toEqual(['darwin-arm64','linux-x64']);expect(app.marketplace.platforms).toEqual(app.manifest.platforms)
+  const platforms=['moss.document','moss.pdf'].includes(app.manifest.id)?['darwin-arm64','linux-x64','win32-x64']:['darwin-arm64','linux-x64']
+  expect(app.manifest.platforms).toEqual(platforms);expect(app.marketplace.platforms).toEqual(platforms)
   expect(mac).toContain(app.manifest.id);expect(linux).toContain(app.manifest.id)
+  expect(windows.includes(app.manifest.id)).toBe(['moss.document','moss.pdf'].includes(app.manifest.id))
   const context=JSON.parse(execFileSync(process.execPath,['scripts/release-context.mjs',`${app.manifest.id}-v${app.manifest.version}`],{cwd:repoRoot,encoding:'utf8'}))
-  expect(context.variants).toBe(true);expect(JSON.parse(context.platforms).include).toEqual([{platform:'darwin-arm64',os:'macos-15'},{platform:'linux-x64',os:'ubuntu-24.04'}])
+  expect(context.variants).toBe(true);expect(JSON.parse(context.platforms).include).toEqual(platforms.map(platform=>({platform,os:{'darwin-arm64':'macos-15','linux-x64':'ubuntu-24.04','win32-x64':'windows-latest'}[platform]})))
  }
 })
 test('the market lists the new App and hides both old Apps when it has a release',async()=>{

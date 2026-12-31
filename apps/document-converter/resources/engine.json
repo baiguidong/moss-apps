@@ -19,6 +19,17 @@
       "sha256": "d0c90410e90204c9ca83b8539fac5c7aed01fd537207e4585849f8abc5df20b8",
       "member": "pandoc-3.12.1/bin/pandoc",
       "binarySha256": "10a980df73e7fea52904375d4de731c4ed61fd1c45fa0900facd2a5972ff0ee1"
+    },
+    "win32-x64": {
+      "id": "pandoc",
+      "version": "3.12.1",
+      "platform": "win32-x64",
+      "url": "https://github.com/jgm/pandoc/releases/download/3.12.1/pandoc-3.12.1-windows-x86_64.zip",
+      "archive": "zip",
+      "executable": "pandoc.exe",
+      "sha256": "6ef431cb20b2c24a0371fc19200dc49d452be54b1b5c9239f3462841ef53e587",
+      "binarySha256": "eb392d2661d35abc597a6288a548cc82f6291b179da28b24bc5a5d06c742d35d",
+      "member": "pandoc-3.12.1/pandoc.exe"
     }
   }
 }

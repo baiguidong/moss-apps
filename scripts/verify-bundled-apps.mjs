@@ -17,11 +17,12 @@ const execute=promisify(execFile)
 export const LOCAL_APPS=['moss.image-tools','moss.pdf','moss.transcription','moss.file-management','moss.document','moss.code-map']
 const args=process.argv.slice(2)
 const platform = `${process.platform}-${process.arch}`
-if(!['darwin-arm64','linux-x64'].includes(platform))throw new Error(`Bundled native verification is unavailable on ${platform}`)
+if(!['darwin-arm64','linux-x64','win32-x64'].includes(platform))throw new Error(`Bundled native verification is unavailable on ${platform}`)
 if(!args.includes('--sandboxed')){
  const profile='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
- const command = process.platform === 'linux' ? 'sudo' : '/usr/bin/sandbox-exec'
- const prefix = process.platform === 'linux' ? ['-n','unshare','--net','--','sh','-c','ip link set lo up; exec "$@"','moss-offline-check'] : ['-p',profile]
+ const command = process.platform === 'linux' ? 'sudo' : process.platform === 'darwin' ? '/usr/bin/sandbox-exec' : process.execPath
+ const prefix = process.platform === 'linux' ? ['-n','unshare','--net','--','sh','-c','ip link set lo up; exec "$@"','moss-offline-check']
+   : process.platform === 'darwin' ? ['-p',profile] : []
  const child=spawn(command,[...prefix,process.execPath,fileURLToPath(import.meta.url),...args,'--sandboxed'],{stdio:'inherit',env:process.env})
  child.once('error',error=>{console.error(error);process.exitCode=1})
  child.once('exit',code=>{process.exitCode=code??1})

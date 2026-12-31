@@ -19,6 +19,17 @@
       "sha256": "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c",
       "member": "typst-x86_64-unknown-linux-musl/typst",
       "binarySha256": "29273eaa04f6d00edd0c2bec578f565fc9c65be856bfbffc894567c68ed0b237"
+    },
+    "win32-x64": {
+      "id": "typst",
+      "version": "0.15.1",
+      "platform": "win32-x64",
+      "archive": "zip",
+      "executable": "typst.exe",
+      "member": "typst-x86_64-pc-windows-msvc/typst.exe",
+      "url": "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-pc-windows-msvc.zip",
+      "sha256": "19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736",
+      "binarySha256": "081217a463adb006f8894b44227fe4b9c9e91fc85f5463d5948e8370db9bb31e"
     }
   }
 }

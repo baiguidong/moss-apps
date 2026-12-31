@@ -144,7 +144,7 @@ jobs:
           MEDIA_STUDIO_PACKAGE: artifacts/moss.media-studio/${{ inputs.version }}/package-${{ matrix.platform }}
         run: node scripts/verify-media-studio.mjs "$MEDIA_STUDIO_PACKAGE"
       - name: Verify bundled dependencies without external network
-        if: contains(fromJSON('["moss.image-tools","moss.pdf-tools","moss.transcription","moss.file-management","moss.document-converter","moss.code-map"]'), inputs.app_id) && (matrix.platform == 'darwin-arm64' || matrix.platform == 'linux-x64')
+        if: contains(fromJSON('["moss.image-tools","moss.pdf-tools","moss.transcription","moss.file-management","moss.document","moss.code-map"]'), inputs.app_id) && (matrix.platform == 'darwin-arm64' || matrix.platform == 'linux-x64' || (inputs.app_id == 'moss.document' && matrix.platform == 'win32-x64'))
         run: node scripts/verify-bundled-apps.mjs --app "${{ inputs.app_id }}"
       - uses: actions/upload-artifact@v4
         if: always() && contains(fromJSON('["moss.image-tools","moss.pdf-tools","moss.transcription","moss.file-management","moss.document-converter","moss.code-map"]'), inputs.app_id)

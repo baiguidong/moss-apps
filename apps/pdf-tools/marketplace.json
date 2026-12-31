@@ -5,7 +5,8 @@
   "description": "在主会话中创建和整理 PDF，提取文字、识别扫描件、填写表单并检查页面。",
   "platforms": [
     "darwin-arm64",
-    "linux-x64"
+    "linux-x64",
+    "win32-x64"
   ],
   "homepage": "https://github.com/baiguidong/moss-apps/tree/main/apps/pdf-tools",
   "repository": "https://github.com/baiguidong/moss-apps",
