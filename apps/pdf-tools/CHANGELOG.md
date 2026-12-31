@@ -1,3 +1,8 @@
+# 0.3.7
+
+- 使用 esbuild 打包 PDF 后端，发布包不再携带可编辑 source 目录。
+- 裁剪 PDF.js、Tesseract 和 OCR 运行时资源，保留离线 PDF、渲染及 OCR 能力。
+
 # 0.3.5
 
 - 更新 Moss Core 会话存储边界处理，确保会话产物保存到当前 workspace 的 App artifact 目录。

@@ -62,6 +62,37 @@ async function installTargetSharp(packageRoot, platform, temporary) {
   }
 }
 
+async function installTargetCanvas(packageRoot, platform, temporary) {
+  const modules = path.join(packageRoot, 'dist', 'backend', 'node_modules')
+  const canvasManifest = path.join(modules, '@napi-rs', 'canvas', 'package.json')
+  if (!fs.existsSync(canvasManifest)) return
+  const canvas = readJson(canvasManifest)
+  const targetName = {
+    'darwin-arm64': 'canvas-darwin-arm64',
+    'darwin-x64': 'canvas-darwin-x64',
+    'linux-x64': 'canvas-linux-x64-gnu',
+    'win32-x64': 'canvas-win32-x64-msvc',
+  }[platform]
+  if (!targetName) throw new Error(`Unsupported @napi-rs/canvas target ${platform}`)
+  const packageName = `@napi-rs/${targetName}`
+  const version = canvas.optionalDependencies?.[packageName]
+  if (!version) throw new Error(`@napi-rs/canvas does not declare ${packageName}`)
+  const registry = `https://registry.npmjs.org/@napi-rs%2F${targetName}/${version}`
+  const metadataResponse = await fetch(registry, { signal: AbortSignal.timeout(30000) })
+  if (!metadataResponse.ok) throw new Error(`Cannot fetch ${packageName} metadata: ${metadataResponse.status}`)
+  const metadata = await metadataResponse.json()
+  const tarballResponse = await fetch(metadata.dist.tarball, { signal: AbortSignal.timeout(60000) })
+  if (!tarballResponse.ok) throw new Error(`Cannot fetch ${packageName} archive: ${tarballResponse.status}`)
+  const archive = Buffer.from(await tarballResponse.arrayBuffer())
+  const actual = `sha512-${createHash('sha512').update(archive).digest('base64')}`
+  if (actual !== metadata.dist.integrity) throw new Error(`${packageName} archive integrity mismatch`)
+  const tarball = path.join(temporary, `${targetName}.tgz`)
+  const destination = path.join(modules, '@napi-rs', targetName)
+  await fsp.writeFile(tarball, archive)
+  await fsp.mkdir(destination, { recursive: true })
+  execFileSync('tar', ['-xzf', tarball, '-C', destination, '--strip-components=1'])
+}
+
 async function createChecksums(packageRoot) {
   const entries = await listFiles(packageRoot, { excluded: ['checksums.json', 'app-signature.json'] })
   return canonicalChecksums(Object.fromEntries(await Promise.all(entries.map(async (entry) => [
@@ -131,14 +162,19 @@ async function packageApp(app, options) {
       await copyIfPresent(path.join(builtApp, fileName), path.join(packageRoot, fileName))
     }
     await writeJson(path.join(packageRoot, 'app.moss.json'), manifest)
-    if (crossPlatform) await installTargetSharp(packageRoot, platform, temporary)
+    if (crossPlatform) {
+      await installTargetSharp(packageRoot, platform, temporary)
+      await installTargetCanvas(packageRoot, platform, temporary)
+    }
   }
 
   // Declarative MCP/connector Apps are complete after their generated output
-  // is copied. Their editable definitions live in the repository and do not
-  // belong in the runtime ZIP. Ordinary Apps keep their own source, while the
-  // shared Moss SDK/Core snapshot is omitted by attachSourcePackage.
-  const sourceDescriptor = app.kind === 'tool' ? null : await attachSourcePackage(packageRoot, frozenSource, { appRoot: spec.appRoot, origin: spec.origin, sdk: spec.sdk })
+  // is copied. Runtime-only Apps may opt out of shipping editable source while
+  // the shared Moss SDK/Core snapshot remains omitted from source packages.
+  const includeSource = app.kind !== 'tool' && manifest.packaging?.includeSource !== false && !options.withoutSource
+  const sourceDescriptor = includeSource
+    ? await attachSourcePackage(packageRoot, frozenSource, { appRoot: spec.appRoot, origin: spec.origin, sdk: spec.sdk })
+    : null
   const verification = crossPlatform
     ? { backend: 'cross-platform-runtime-check-required' }
     : await verifyPackageRuntime(packageRoot, { nodeExecutable: process.execPath })
@@ -243,6 +279,7 @@ const argv = process.argv.slice(2)
 const options = {
   requireSignature: hasOption(argv, '--require-signature'),
   skipBuild: hasOption(argv, '--skip-build'),
+  withoutSource: hasOption(argv, '--without-source'),
   platform: optionValue(argv, '--platform'),
 }
 const apps = selectApps(argv)

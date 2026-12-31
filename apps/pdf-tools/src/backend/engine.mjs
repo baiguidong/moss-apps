@@ -1,10 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { createRequire } from 'node:module'
 import { PDFDocument, degrees, PDFTextField, PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
-
-const require = createRequire(import.meta.url)
+import { ocrModelPath, pdfAssetRoot, tesseractWorkerPath } from './runtime-assets.mjs'
 async function load(file) {
   const bytes = await fs.readFile(file)
   if (bytes.length > 250 * 1024 ** 2) throw new Error('PDF 首版支持单文件不超过 250 MiB')
@@ -101,7 +99,7 @@ export async function execute({ input, files, outputDir, signal, progress }) {
     const { DOMMatrix, ImageData, Path2D } = await import('@napi-rs/canvas')
     Object.assign(globalThis, { DOMMatrix, ImageData, Path2D })
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-    const pdf = await getDocument({ data: await combined.save(), isEvalSupported: false, useSystemFonts: false, standardFontDataUrl: `${path.dirname(require.resolve('pdfjs-dist/package.json'))}/standard_fonts/`, cMapUrl: `${path.dirname(require.resolve('pdfjs-dist/package.json'))}/cmaps/`, cMapPacked: true }).promise
+    const pdf = await getDocument({ data: await combined.save(), isEvalSupported: false, useSystemFonts: false, standardFontDataUrl: `${pdfAssetRoot}/standard_fonts/`, cMapUrl: `${pdfAssetRoot}/cmaps/`, cMapPacked: true }).promise
     const textPages = []
     try {
       for (let i = 1; i <= pdf.numPages; i++) {
@@ -129,11 +127,11 @@ export async function execute({ input, files, outputDir, signal, progress }) {
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const { createWorker } = await import('tesseract.js')
     const langPath = path.join(outputDir, '.ocr-languages'); await fs.mkdir(langPath, { recursive: true })
-    for (const code of language.split('+')) await fs.copyFile(path.join(path.dirname(require.resolve(`@tesseract.js-data/${code}`)), '4.0.0_best_int', `${code}.traineddata.gz`), path.join(langPath, `${code}.traineddata.gz`))
+    for (const code of language.split('+')) await fs.copyFile(ocrModelPath(code), path.join(langPath, `${code}.traineddata.gz`))
     let current = 0
-    const worker = await createWorker(language, 1, { langPath, cacheMethod: 'none', logger: message => { if (message.status === 'recognizing text') progress((current + message.progress) / pages.length * 100, `识别第 ${current + 1}/${pages.length} 页`) } })
+    const worker = await createWorker(language, 1, { langPath, cacheMethod: 'none', ...(tesseractWorkerPath ? { workerPath: tesseractWorkerPath } : {}), logger: message => { if (message.status === 'recognizing text') progress((current + message.progress) / pages.length * 100, `识别第 ${current + 1}/${pages.length} 页`) } })
     const abort = () => { void worker.terminate() }; signal.addEventListener('abort', abort, { once: true })
-    const pdf = await getDocument({ data: await combined.save(), useSystemFonts: false, standardFontDataUrl: `${path.dirname(require.resolve('pdfjs-dist/package.json'))}/standard_fonts/`, cMapUrl: `${path.dirname(require.resolve('pdfjs-dist/package.json'))}/cmaps/`, cMapPacked: true, isEvalSupported: false }).promise
+    const pdf = await getDocument({ data: await combined.save(), useSystemFonts: false, standardFontDataUrl: `${pdfAssetRoot}/standard_fonts/`, cMapUrl: `${pdfAssetRoot}/cmaps/`, cMapPacked: true, isEvalSupported: false }).promise
     const searchable = await PDFDocument.create(), textPages = []
     try {
       await worker.setParameters({ user_defined_dpi: '144' })
@@ -182,8 +180,7 @@ async function createPdf(input, outputDir, signal) {
 async function renderPdf(bytes,outputDir,signal,progress) {
   const { DOMMatrix, ImageData, Path2D, createCanvas } = await import('@napi-rs/canvas');Object.assign(globalThis,{DOMMatrix,ImageData,Path2D})
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const root=path.dirname(require.resolve('pdfjs-dist/package.json'))
-  const pdf=await getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:false,standardFontDataUrl:root+'/standard_fonts/',cMapUrl:root+'/cmaps/',cMapPacked:true}).promise
+  const pdf=await getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:false,standardFontDataUrl:pdfAssetRoot+'/standard_fonts/',cMapUrl:pdfAssetRoot+'/cmaps/',cMapPacked:true}).promise
   const files=[]
   try {for(let i=1;i<=pdf.numPages;i++){signal.throwIfAborted();progress((i-1)/pdf.numPages*100,`渲染第 ${i} 页`);const page=await pdf.getPage(i),viewport=page.getViewport({scale:1.25}),canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;const output=path.join(outputDir,`page-${i}.png`);await fs.writeFile(output,canvas.toBuffer('image/png'));files.push({path:output,kind:'image',metadata:{page:i}});page.cleanup()}} finally {await pdf.destroy()}
   return {files,message:`已渲染 ${files.length} 页`}

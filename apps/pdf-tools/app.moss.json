@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.pdf",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "displayName": "PDF 创作",
   "category": "knowledge",
   "keywords": [
@@ -20,6 +20,9 @@
   "publisher": {
     "id": "moss",
     "name": "Moss"
+  },
+  "packaging": {
+    "includeSource": false
   },
   "toolScope": "global",
   "backend": {
@@ -194,7 +197,8 @@
   },
   "platforms": [
     "darwin-arm64",
-    "linux-x64"
+    "linux-x64",
+    "win32-x64"
   ],
   "toolLoading": "always",
   "navigation": {

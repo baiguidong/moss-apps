@@ -4,10 +4,11 @@ import { atomic, hash } from '@moss/engine-apps/runtime'
 import { prepareBaseline, finishInspection, registerWorkflow } from '@moss/creation-apps/workflow'
 import { renderOfficeFile } from '@moss/creation-apps/office-render'
 import { present } from './presentation.mjs'
+import { pdfAssetRoot } from './runtime-assets.mjs'
 async function pdfText(source,signal) {
   const {DOMMatrix,ImageData,Path2D}=await import('@napi-rs/canvas');Object.assign(globalThis,{DOMMatrix,ImageData,Path2D})
   const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const pdf=await getDocument({data:new Uint8Array(await fs.readFile(source)),isEvalSupported:false}).promise,pages=[]
+  const pdf=await getDocument({data:new Uint8Array(await fs.readFile(source)),isEvalSupported:false,useSystemFonts:false,standardFontDataUrl:pdfAssetRoot+'/standard_fonts/',cMapUrl:pdfAssetRoot+'/cmaps/',cMapPacked:true}).promise,pages=[]
   try {for(let i=1;i<=pdf.numPages;i++){signal?.throwIfAborted();const content=await (await pdf.getPage(i)).getTextContent();pages.push(content.items.map(item=>'str' in item?item.str+(item.hasEOL?'\n':' '):'').join('').replace(/(\p{Script=Han})[ \t]+(?=\p{Script=Han})/gu,'$1'))}}finally{await pdf.destroy()}
   return pages
 }
