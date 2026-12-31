@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "moss.document",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "displayName": "文档创作",
   "category": "knowledge",
   "keywords": [
@@ -20,6 +20,9 @@
   "publisher": {
     "id": "moss",
     "name": "Moss"
+  },
+  "packaging": {
+    "includeSource": false
   },
   "toolScope": "global",
   "backend": {

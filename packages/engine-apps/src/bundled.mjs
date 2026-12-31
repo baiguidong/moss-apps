@@ -6,7 +6,7 @@ import path from 'node:path'
 import {randomUUID, createHash} from 'node:crypto'
 import {Readable, Transform} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
-import {createGunzip} from 'node:zlib'
+import {createBrotliDecompress, createGunzip} from 'node:zlib'
 
 export async function assetHash(file) {
   const hash = createHash('sha256')
@@ -23,7 +23,8 @@ export async function restoreBundledAsset(bundled, cached, sha256, signal) {
   }
   const descriptor = await fs.readFile(bundled + '.bundle.json', 'utf8').then(JSON.parse).catch(() => null)
   if (!descriptor) throw new Error('安装包缺少本地资源，请重新安装完整 App 包')
-  if (descriptor.schemaVersion !== 1 || descriptor.sha256 !== sha256 || !Number.isSafeInteger(descriptor.size)
+  const compression = descriptor.compression || 'gzip'
+  if (descriptor.schemaVersion !== 1 || !['br', 'gzip'].includes(compression) || descriptor.sha256 !== sha256 || !Number.isSafeInteger(descriptor.size)
     || descriptor.size < 1 || descriptor.size > 1024 ** 3 || !Array.isArray(descriptor.parts)
     || !descriptor.parts.length || descriptor.parts.length > 32) throw new Error('随包资源描述无效')
   await fs.mkdir(path.dirname(cached), {recursive:true, mode:0o700})
@@ -40,7 +41,8 @@ export async function restoreBundledAsset(bundled, cached, sha256, signal) {
     }
   }
   try {
-    await pipeline(Readable.from(chunks()), createGunzip(), new Transform({transform(chunk, _encoding, callback) {
+    const decompressor = compression === 'br' ? createBrotliDecompress() : createGunzip()
+    await pipeline(Readable.from(chunks()), decompressor, new Transform({transform(chunk, _encoding, callback) {
       bytes += chunk.length
       if (bytes > descriptor.size) return callback(new Error('随包资源解压超过声明大小'))
       hash.update(chunk); callback(null, chunk)

@@ -101,3 +101,18 @@ test('bundled chunks restore exact bytes offline; corruption, ordering, size and
   await fs.writeFile(cached,'corrupt');await assert.rejects(restoreBundledAsset(bundled,cached,sha),/校验失败/)
  } finally {await fs.rm(root,{recursive:true,force:true})}
 })
+
+test('Brotli bundled chunks restore exact bytes and remain deterministic', async () => {
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'moss-brotli-assets-'))
+ try {
+  const source=path.join(root,'source'),bundled=path.join(root,'package','engine'),cached=path.join(root,'cache','engine')
+  const content=randomBytes(30000);await fs.writeFile(source,content);const sha=await hash(source)
+  await bundleAsset(source,bundled,sha,{threshold:0,partBytes:8192,compression:'br',quality:6})
+  const descriptor=JSON.parse(await fs.readFile(bundled+'.bundle.json'))
+  assert.equal(descriptor.compression,'br')
+  const second=path.join(root,'second','engine');await bundleAsset(source,second,sha,{threshold:0,partBytes:8192,compression:'br',quality:6})
+  assert.deepEqual(JSON.parse(await fs.readFile(second+'.bundle.json')),descriptor)
+  await restoreBundledAsset(bundled,cached,sha)
+  assert.deepEqual(await fs.readFile(cached),content)
+ } finally {await fs.rm(root,{recursive:true,force:true})}
+})
