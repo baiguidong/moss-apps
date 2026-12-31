@@ -20,6 +20,7 @@
   "dependencies": {
     "@moss/app-sdk": "workspace:*",
     "@modelcontextprotocol/sdk": "1.29.0",
+    "fflate": "^0.8.2",
     "react": "19.2.0",
     "lucide-react": "0.564.0"
   },

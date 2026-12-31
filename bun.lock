@@ -282,7 +282,7 @@
     },
     "apps/document-converter": {
       "name": "@moss/document-converter-app",
-      "version": "0.4.6",
+      "version": "0.4.7",
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.29.0",
         "@moss/app-sdk": "workspace:*",
@@ -637,7 +637,7 @@
     },
     "apps/pdf-tools": {
       "name": "@moss/pdf-tools-app",
-      "version": "0.3.6",
+      "version": "0.3.7",
       "dependencies": {
         "@moss/app-sdk": "workspace:*",
         "@moss/creation-apps": "workspace:*",
@@ -961,6 +961,7 @@
       "dependencies": {
         "@modelcontextprotocol/sdk": "1.29.0",
         "@moss/app-sdk": "workspace:*",
+        "fflate": "^0.8.2",
         "lucide-react": "0.564.0",
         "react": "19.2.0",
       },
